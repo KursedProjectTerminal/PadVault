@@ -1,0 +1,6 @@
+{
+  "name": "PadVault",
+  "description": "Local-only Android game store prioritizing Bluetooth controller and indie titles with full hardware specs, offline filtering, and price sorting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

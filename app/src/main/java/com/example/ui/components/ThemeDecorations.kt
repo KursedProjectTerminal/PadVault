@@ -1,0 +1,131 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import com.example.model.AppThemeMode
+import com.example.ui.theme.LocalAppThemeMode
+
+@Composable
+fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
+  val mode = LocalAppThemeMode.current
+  val primary = MaterialTheme.colorScheme.primary
+  val secondary = MaterialTheme.colorScheme.secondary
+
+  Canvas(modifier = modifier.fillMaxSize()) {
+    val w = size.width
+    val h = size.height
+    when (mode) {
+      AppThemeMode.DUCK_DETECTIVE -> {
+        // Noir clue magnifying glass + duck bill silhouette motif on the right
+        val lensCenter = Offset(w * 0.84f, h * 0.42f)
+        val r = minOf(w, h) * 0.22f
+        drawCircle(
+          color = primary.copy(alpha = 0.14f),
+          radius = r,
+          center = lensCenter,
+        )
+        drawCircle(
+          color = primary.copy(alpha = 0.45f),
+          radius = r,
+          center = lensCenter,
+          style = Stroke(width = 5f),
+        )
+        drawLine(
+          color = primary.copy(alpha = 0.45f),
+          start = Offset(lensCenter.x + r * 0.72f, lensCenter.y + r * 0.72f),
+          end = Offset(lensCenter.x + r * 1.45f, lensCenter.y + r * 1.45f),
+          strokeWidth = 8f,
+        )
+        // Little duck silhouette inside lens
+        drawCircle(
+          color = primary.copy(alpha = 0.55f),
+          radius = r * 0.35f,
+          center = Offset(lensCenter.x - r * 0.08f, lensCenter.y - r * 0.05f),
+        )
+        drawOval(
+          color = secondary.copy(alpha = 0.7f),
+          topLeft = Offset(lensCenter.x + r * 0.14f, lensCenter.y - r * 0.1f),
+          size = Size(r * 0.42f, r * 0.22f),
+        )
+      }
+      AppThemeMode.PINK_PURPLE_FLOWER -> {
+        // Botanical 5-petal blossoms in top-right corner
+        val centers = listOf(Offset(w * 0.85f, h * 0.35f), Offset(w * 0.72f, h * 0.72f))
+        centers.forEachIndexed { idx, c ->
+          val petalR = (minOf(w, h) * if (idx == 0) 0.18f else 0.12f)
+          for (i in 0 until 5) {
+            rotate(degrees = i * 72f, pivot = c) {
+              drawOval(
+                color = (if (idx == 0) primary else secondary).copy(alpha = 0.28f),
+                topLeft = Offset(c.x - petalR * 0.4f, c.y - petalR * 1.25f),
+                size = Size(petalR * 0.8f, petalR * 1.15f),
+              )
+            }
+          }
+          drawCircle(
+            color = secondary.copy(alpha = 0.55f),
+            radius = petalR * 0.32f,
+            center = c,
+          )
+        }
+      }
+      AppThemeMode.RAINY_FROG -> {
+        // Cozy diagonal raindrops + lily pad + cute frog eyes
+        for (i in 0..7) {
+          val rx = w * (0.55f + i * 0.06f)
+          val ry = h * ((i % 3) * 0.25f + 0.12f)
+          drawLine(
+            color = secondary.copy(alpha = 0.32f),
+            start = Offset(rx, ry),
+            end = Offset(rx - 10f, ry + 26f),
+            strokeWidth = 3f,
+          )
+        }
+        val padCenter = Offset(w * 0.84f, h * 0.68f)
+        val padR = minOf(w, h) * 0.24f
+        drawArc(
+          color = primary.copy(alpha = 0.26f),
+          startAngle = 25f,
+          sweepAngle = 315f,
+          useCenter = true,
+          topLeft = Offset(padCenter.x - padR, padCenter.y - padR * 0.65f),
+          size = Size(padR * 2f, padR * 1.3f),
+        )
+        drawCircle(
+          color = primary.copy(alpha = 0.55f),
+          radius = padR * 0.2f,
+          center = Offset(padCenter.x - padR * 0.22f, padCenter.y - padR * 0.22f),
+        )
+        drawCircle(
+          color = primary.copy(alpha = 0.55f),
+          radius = padR * 0.2f,
+          center = Offset(padCenter.x + padR * 0.22f, padCenter.y - padR * 0.22f),
+        )
+      }
+      AppThemeMode.LIGHT,
+      AppThemeMode.DARK -> {
+        // Subtle geometric corner rings
+        val c = Offset(w * 0.9f, h * 0.25f)
+        drawCircle(
+          color = primary.copy(alpha = 0.12f),
+          radius = minOf(w, h) * 0.35f,
+          center = c,
+          style = Stroke(width = 2f),
+        )
+        drawCircle(
+          color = secondary.copy(alpha = 0.1f),
+          radius = minOf(w, h) * 0.22f,
+          center = c,
+          style = Stroke(width = 2f),
+        )
+      }
+    }
+  }
+}

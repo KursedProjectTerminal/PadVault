@@ -1,0 +1,165 @@
+package com.example.download
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.LocalGame
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+private val Context.downloadDataStore by preferencesDataStore(name = "padvault_downloads")
+
+data class DownloadDestination(
+  val treeUriString: String? = null,
+  val displayLabel: String = "App Downloads (Default)",
+)
+
+sealed interface DownloadProgressState {
+  data object Idle : DownloadProgressState
+  data class Downloading(val gameId: String, val message: String) : DownloadProgressState
+  data class Completed(val gameId: String, val savedLocation: String) : DownloadProgressState
+  data class Failed(val gameId: String, val error: String) : DownloadProgressState
+}
+
+object DownloadFolderManager {
+  private val KEY_TREE_URI = stringPreferencesKey("download_tree_uri")
+  private val KEY_DISPLAY_LABEL = stringPreferencesKey("download_display_label")
+
+  private val client =
+    OkHttpClient.Builder()
+      .connectTimeout(15, TimeUnit.SECONDS)
+      .readTimeout(30, TimeUnit.SECONDS)
+      .build()
+
+  fun observeDestination(context: Context): Flow<DownloadDestination> =
+    context.downloadDataStore.data.map { prefs ->
+      DownloadDestination(
+        treeUriString = prefs[KEY_TREE_URI],
+        displayLabel = prefs[KEY_DISPLAY_LABEL] ?: "App Downloads (Default)",
+      )
+    }
+
+  suspend fun saveSelectedFolder(context: Context, treeUri: Uri) {
+    try {
+      val flags =
+        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+      context.contentResolver.takePersistableUriPermission(treeUri, flags)
+    } catch (_: SecurityException) {
+      // Some providers return temporary grants; still store label/URI cleanly
+    }
+
+    val friendly = extractFriendlyFolderName(treeUri)
+    context.downloadDataStore.edit { prefs ->
+      prefs[KEY_TREE_URI] = treeUri.toString()
+      prefs[KEY_DISPLAY_LABEL] = friendly
+    }
+  }
+
+  suspend fun resetToDefaultFolder(context: Context) {
+    context.downloadDataStore.edit { prefs ->
+      prefs.remove(KEY_TREE_URI)
+      prefs.remove(KEY_DISPLAY_LABEL)
+    }
+  }
+
+  suspend fun downloadToDestination(
+    context: Context,
+    game: LocalGame,
+    destination: DownloadDestination,
+  ): Result<String> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val assetUrl = game.downloadAssetUrl
+        val fileName =
+          if (assetUrl != null) game.downloadFileName else "${game.id}_package_manifest.json"
+        val mimeType =
+          when {
+            fileName.endsWith(".apk", ignoreCase = true) ->
+              "application/vnd.android.package-archive"
+            fileName.endsWith(".zip", ignoreCase = true) -> "application/zip"
+            else -> "application/json"
+          }
+
+        val bytesProvider: (java.io.OutputStream) -> Unit = { outputStream ->
+          if (assetUrl != null) {
+            val request =
+              Request.Builder().url(assetUrl).header("User-Agent", "PadVault-Android").build()
+            client.newCall(request).execute().use { response ->
+              if (!response.isSuccessful) {
+                throw IllegalStateException("Server returned HTTP ${response.code}")
+              }
+              val bodyStream =
+                response.body?.byteStream()
+                  ?: throw IllegalStateException("Empty release asset response")
+              bodyStream.copyTo(outputStream)
+            }
+          } else {
+            val manifestJson =
+              """
+              {
+                "title": "${game.title.replace("\"", "'")}",
+                "developer": "${game.developer.replace("\"", "'")}",
+                "source": "${game.primarySource.label}",
+                "paymentMethod": "${game.paymentSummary.replace("\"", "'")}",
+                "creatorUrl": "${game.creatorUrl}",
+                "estimatedStorageMb": ${game.specs.estimatedTotalStorageMb},
+                "minRamGb": ${game.specs.minRamGb},
+                "controllerSupport": "${game.controllerSupport.label}",
+                "region": "${game.originCountry} (${game.regionCode})"
+              }
+              """.trimIndent()
+            outputStream.write(manifestJson.toByteArray(Charsets.UTF_8))
+          }
+        }
+
+        val treeUriString = destination.treeUriString
+        if (treeUriString != null) {
+          val treeUri = Uri.parse(treeUriString)
+          val parentDocId = DocumentsContract.getTreeDocumentId(treeUri)
+          val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
+          val createdUri =
+            DocumentsContract.createDocument(
+              context.contentResolver,
+              parentDocUri,
+              mimeType,
+              fileName,
+            ) ?: throw IllegalStateException("Could not create file in selected folder")
+
+          context.contentResolver.openOutputStream(createdUri)?.use { out ->
+            bytesProvider(out)
+          } ?: throw IllegalStateException("Cannot write to selected folder")
+
+          "${destination.displayLabel}/$fileName"
+        } else {
+          val baseDir =
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+          val targetDir = File(baseDir, "PadVault").apply { mkdirs() }
+          val outFile = File(targetDir, fileName)
+          outFile.outputStream().use { out -> bytesProvider(out) }
+          "App Downloads/PadVault/$fileName"
+        }
+      }
+    }
+
+  private fun extractFriendlyFolderName(uri: Uri): String {
+    val rawDocId =
+      try {
+        DocumentsContract.getTreeDocumentId(uri)
+      } catch (_: Exception) {
+        uri.lastPathSegment ?: "Custom Folder"
+      }
+    val cleaned = rawDocId.substringAfter(':', rawDocId)
+    return cleaned.ifBlank { "Selected Folder" }
+  }
+}
