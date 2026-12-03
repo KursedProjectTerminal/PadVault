@@ -58,6 +58,10 @@ SweetBytes scans live creator pages and Android storefronts directly—with **no
     - **Starlight Campfire** — *Fox Marshmallow Roast*
     - **Sunny Picnic** — *Picnic Blanket Corgi*
 ___
+these downloads come from various places. be diligent.
+these downloads come from various places. be diligent.
+I AM NOT RESPONSIBLE FOR UR DEVICE! BE DILIGENT
+
 
 select https://github.com/KursedProjectTerminal/PadVault/blob/4842e209996c89f9234dd8771b3c5111c0632356/sweetbytes.apk if you have an android device to access the app
 
