@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,9 +22,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -54,27 +57,35 @@ import com.example.data.GameUserState
 import com.example.model.AdsFilter
 import com.example.model.AppThemeMode
 import com.example.model.ContentRatingFilter
+import com.example.model.ControllerFilter
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
 import com.example.model.IapFilter
 import com.example.model.LocalGame
+import com.example.model.MinRatingFilter
 import com.example.model.OrientationFilter
 import com.example.model.PictureFilter
 import com.example.model.PixelArtFilter
+import com.example.model.PlayStoreFilter
+import com.example.model.PriceFilter
 import com.example.model.SortOption
 import com.example.model.SourcePlatform
+import com.example.model.SpecIntensityFilter
+import com.example.model.StorageSizeFilter
 import com.example.ui.PadVaultUiState
 import com.example.ui.PadVaultViewModel
 import com.example.ui.StoreTab
 import com.example.ui.components.AllFiltersDialog
 import com.example.ui.components.PersonalizationDialog
+import com.example.ui.components.SweetAwningStrip
 import com.example.ui.components.ThemeStudioDialog
 import com.example.ui.screens.GameDetailScreen
+import com.example.ui.screens.RandomGameScreen
 import com.example.ui.screens.SpecsLabScreen
 import com.example.ui.screens.StorefrontScreen
 import com.example.ui.screens.VaultScreen
-import com.example.ui.theme.PadVaultTheme
+import com.example.ui.theme.SweetBytesTheme
 import com.example.ui.theme.colorSchemeForTheme
 
 class MainActivity : ComponentActivity() {
@@ -99,7 +110,7 @@ class MainActivity : ComponentActivity() {
         )
       }
 
-      PadVaultTheme(themeMode = themeMode) {
+      SweetBytesTheme(themeMode = themeMode) {
         val folderPickerLauncher =
           rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
             if (uri != null) {
@@ -114,7 +125,7 @@ class MainActivity : ComponentActivity() {
             }
           }
 
-        PadVaultRoot(
+        SweetBytesRoot(
           uiState = uiState,
           onSelectTab = viewModel::selectTab,
           onOpenGame = viewModel::openGame,
@@ -129,6 +140,11 @@ class MainActivity : ComponentActivity() {
           },
           onClearPlayData = viewModel::clearGooglePlayData,
           onSyncLiveGames = { viewModel.syncLiveGames(clearBeforeScan = false) },
+          onPullRefreshStore = viewModel::pullToRefreshStore,
+          onPullRefreshRandom = viewModel::pullToRefreshRandom,
+          onRerollRandom = viewModel::rerollRandomGame,
+          onToggleRandomRespectsFilters = viewModel::setRandomRespectsFilters,
+          onLoadMoreLiveGames = viewModel::loadMoreLiveGames,
           onChooseDownloadFolder = { folderPickerLauncher.launch(null) },
           onResetDownloadFolder = viewModel::resetDownloadFolder,
           onDownloadToFolder = viewModel::downloadGameToChosenFolder,
@@ -139,6 +155,11 @@ class MainActivity : ComponentActivity() {
           onToggleFreeOnly = viewModel::toggleFreeOnly,
           onToggleHideRegionLocked = viewModel::toggleHideRegionLocked,
           onToggleNotOnGooglePlayOnly = viewModel::toggleNotOnGooglePlayOnly,
+          onSelectPlayStoreFilter = viewModel::selectPlayStoreFilter,
+          onSelectControllerFilter = viewModel::selectControllerFilter,
+          onSelectPriceFilter = viewModel::selectPriceFilter,
+          onSelectMinRatingFilter = viewModel::selectMinRatingFilter,
+          onSelectStorageFilter = viewModel::selectStorageFilter,
           onSelectPictureFilter = viewModel::selectPictureFilter,
           onSelectDimensionFilter = viewModel::selectDimensionFilter,
           onSelectOrientationFilter = viewModel::selectOrientationFilter,
@@ -147,6 +168,7 @@ class MainActivity : ComponentActivity() {
           onSelectGachaFilter = viewModel::selectGachaFilter,
           onSelectIapFilter = viewModel::selectIapFilter,
           onSelectAdsFilter = viewModel::selectAdsFilter,
+          onSelectSpecIntensityFilter = viewModel::selectSpecIntensityFilter,
           onSelectSource = viewModel::selectSource,
           onSelectGenre = viewModel::selectGenre,
           onSelectSort = viewModel::setSortOption,
@@ -169,7 +191,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PadVaultRoot(
+fun SweetBytesRoot(
   uiState: PadVaultUiState,
   onSelectTab: (StoreTab) -> Unit,
   onOpenGame: (String) -> Unit,
@@ -182,6 +204,11 @@ fun PadVaultRoot(
   onImportPlayTakeout: () -> Unit,
   onClearPlayData: () -> Unit,
   onSyncLiveGames: () -> Unit,
+  onPullRefreshStore: () -> Unit,
+  onPullRefreshRandom: () -> Unit,
+  onRerollRandom: () -> Unit,
+  onToggleRandomRespectsFilters: (Boolean) -> Unit,
+  onLoadMoreLiveGames: () -> Unit,
   onChooseDownloadFolder: () -> Unit,
   onResetDownloadFolder: () -> Unit,
   onDownloadToFolder: (LocalGame) -> Unit,
@@ -192,6 +219,11 @@ fun PadVaultRoot(
   onToggleFreeOnly: () -> Unit,
   onToggleHideRegionLocked: () -> Unit,
   onToggleNotOnGooglePlayOnly: () -> Unit,
+  onSelectPlayStoreFilter: (PlayStoreFilter) -> Unit,
+  onSelectControllerFilter: (ControllerFilter) -> Unit,
+  onSelectPriceFilter: (PriceFilter) -> Unit,
+  onSelectMinRatingFilter: (MinRatingFilter) -> Unit,
+  onSelectStorageFilter: (StorageSizeFilter) -> Unit,
   onSelectPictureFilter: (PictureFilter) -> Unit,
   onSelectDimensionFilter: (DimensionFilter) -> Unit,
   onSelectOrientationFilter: (OrientationFilter) -> Unit,
@@ -200,6 +232,7 @@ fun PadVaultRoot(
   onSelectGachaFilter: (GachaFilter) -> Unit,
   onSelectIapFilter: (IapFilter) -> Unit,
   onSelectAdsFilter: (AdsFilter) -> Unit,
+  onSelectSpecIntensityFilter: (SpecIntensityFilter) -> Unit,
   onSelectSource: (SourcePlatform?) -> Unit,
   onSelectGenre: (GameGenre?) -> Unit,
   onSelectSort: (SortOption) -> Unit,
@@ -257,6 +290,11 @@ fun PadVaultRoot(
       onToggleFreeOnly = onToggleFreeOnly,
       onToggleHideRegionLocked = onToggleHideRegionLocked,
       onToggleNotOnGooglePlayOnly = onToggleNotOnGooglePlayOnly,
+      onSelectPlayStoreFilter = onSelectPlayStoreFilter,
+      onSelectControllerFilter = onSelectControllerFilter,
+      onSelectPriceFilter = onSelectPriceFilter,
+      onSelectMinRatingFilter = onSelectMinRatingFilter,
+      onSelectStorageFilter = onSelectStorageFilter,
       onSelectPictureFilter = onSelectPictureFilter,
       onSelectDimensionFilter = onSelectDimensionFilter,
       onSelectOrientationFilter = onSelectOrientationFilter,
@@ -265,6 +303,7 @@ fun PadVaultRoot(
       onSelectGachaFilter = onSelectGachaFilter,
       onSelectIapFilter = onSelectIapFilter,
       onSelectAdsFilter = onSelectAdsFilter,
+      onSelectSpecIntensityFilter = onSelectSpecIntensityFilter,
       onSelectSource = onSelectSource,
       onSelectGenre = onSelectGenre,
       onClearFilters = onClearFilters,
@@ -280,7 +319,7 @@ fun PadVaultRoot(
       contentWindowInsets = WindowInsets.safeDrawing,
       bottomBar = {
         if (!useRail && uiState.selectedGame == null) {
-          PadVaultBottomBar(
+          SweetBytesBottomBar(
             selectedTab = uiState.selectedTab,
             vaultBadgeCount = uiState.vaultCount + uiState.wishlistCount,
             onSelectTab = onSelectTab,
@@ -290,7 +329,7 @@ fun PadVaultRoot(
     ) { innerPadding ->
       Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         if (useRail && uiState.selectedGame == null) {
-          PadVaultNavigationRail(
+          SweetBytesNavigationRail(
             selectedTab = uiState.selectedTab,
             vaultBadgeCount = uiState.vaultCount + uiState.wishlistCount,
             onSelectTab = onSelectTab,
@@ -347,11 +386,15 @@ fun PadVaultRoot(
                     deviceProfile = uiState.deviceProfile,
                     personalization = uiState.personalization,
                     liveDiscoveryState = uiState.liveDiscoveryState,
+                    isPullRefreshing = uiState.isPullRefreshing,
+                    discoveryPage = uiState.discoveryPage,
                     downloadDestination = uiState.downloadDestination,
                     onOpenThemeStudio = { showThemeStudio = true },
                     onOpenPersonalization = { showPersonalization = true },
                     onOpenAllFilters = { showAllFilters = true },
                     onSyncLiveGames = onSyncLiveGames,
+                    onPullRefreshStore = onPullRefreshStore,
+                    onLoadMoreLiveGames = onLoadMoreLiveGames,
                     onChooseDownloadFolder = onChooseDownloadFolder,
                     onSearchChange = onSearchChange,
                     onToggleIncludeCloudGames = {
@@ -360,14 +403,40 @@ fun PadVaultRoot(
                     onToggleOfflineOnly = onToggleOfflineOnly,
                     onToggleBtControllerOnly = onToggleBtControllerOnly,
                     onToggleNotOnGooglePlayOnly = onToggleNotOnGooglePlayOnly,
+                    onSelectPlayStoreFilter = onSelectPlayStoreFilter,
+                    onSelectPriceFilter = onSelectPriceFilter,
                     onSelectDimensionFilter = onSelectDimensionFilter,
                     onSelectOrientationFilter = onSelectOrientationFilter,
+                    onSelectSpecIntensityFilter = onSelectSpecIntensityFilter,
                     onSelectSort = onSelectSort,
                     onClearFilters = onClearFilters,
                     onOpenGame = onOpenGame,
                     onToggleWishlist = onToggleWishlist,
                     onOpenSpecsLab = { onSelectTab(StoreTab.SPECS) },
                   )
+                StoreTab.RANDOM -> {
+                  val randomPool =
+                    if (uiState.randomRespectsFilters) uiState.filteredGames
+                    else if (uiState.personalization.includeCloudGames) uiState.allGames
+                    else uiState.allGames.filter { !it.isCloudGame }
+                  RandomGameScreen(
+                    game = uiState.currentRandomGame,
+                    eligibleCount = randomPool.size,
+                    randomRespectsFilters = uiState.randomRespectsFilters,
+                    isPullRefreshing = uiState.isPullRefreshing,
+                    userState =
+                      uiState.currentRandomGame?.let { uiState.userStates[it.id] }
+                        ?: GameUserState(),
+                    deviceProfile = uiState.deviceProfile,
+                    liveDiscoveryState = uiState.liveDiscoveryState,
+                    onPullRefreshRandom = onPullRefreshRandom,
+                    onRerollRandom = onRerollRandom,
+                    onToggleRandomRespectsFilters = onToggleRandomRespectsFilters,
+                    onOpenGame = onOpenGame,
+                    onToggleWishlist = onToggleWishlist,
+                    onSyncLiveGames = onSyncLiveGames,
+                  )
+                }
                 StoreTab.SPECS ->
                   SpecsLabScreen(
                     allGames = uiState.allGames,
@@ -399,64 +468,68 @@ fun PadVaultRoot(
 }
 
 @Composable
-private fun PadVaultBottomBar(
+private fun SweetBytesBottomBar(
   selectedTab: StoreTab,
   vaultBadgeCount: Int,
   onSelectTab: (StoreTab) -> Unit,
 ) {
   val cs = MaterialTheme.colorScheme
-  NavigationBar(
-    containerColor = cs.surface,
-    tonalElevation = 0.dp,
-  ) {
-    StoreTab.entries.forEach { tab ->
-      val selected = selectedTab == tab
-      val icon =
-        when (tab) {
-          StoreTab.STORE ->
-            if (selected) Icons.Rounded.SportsEsports else Icons.Outlined.SportsEsports
-          StoreTab.SPECS -> if (selected) Icons.Rounded.Memory else Icons.Outlined.Memory
-          StoreTab.VAULT ->
-            if (selected) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder
-        }
-      NavigationBarItem(
-        selected = selected,
-        onClick = { onSelectTab(tab) },
-        modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}"),
-        icon = {
-          if (tab == StoreTab.VAULT && vaultBadgeCount > 0) {
-            BadgedBox(
-              badge = {
-                Badge(
-                  containerColor = cs.primary,
-                  contentColor = cs.onPrimary,
-                ) {
-                  Text(vaultBadgeCount.toString())
+  Column {
+    SweetAwningStrip()
+    NavigationBar(
+      containerColor = cs.surface,
+      tonalElevation = 0.dp,
+    ) {
+      StoreTab.entries.forEach { tab ->
+        val selected = selectedTab == tab
+        val icon =
+          when (tab) {
+            StoreTab.STORE ->
+              if (selected) Icons.Rounded.SportsEsports else Icons.Outlined.SportsEsports
+            StoreTab.RANDOM -> if (selected) Icons.Rounded.Shuffle else Icons.Outlined.Shuffle
+            StoreTab.SPECS -> if (selected) Icons.Rounded.Memory else Icons.Outlined.Memory
+            StoreTab.VAULT ->
+              if (selected) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder
+          }
+        NavigationBarItem(
+          selected = selected,
+          onClick = { onSelectTab(tab) },
+          modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}"),
+          icon = {
+            if (tab == StoreTab.VAULT && vaultBadgeCount > 0) {
+              BadgedBox(
+                badge = {
+                  Badge(
+                    containerColor = cs.primary,
+                    contentColor = cs.onPrimary,
+                  ) {
+                    Text(vaultBadgeCount.toString())
+                  }
                 }
+              ) {
+                Icon(imageVector = icon, contentDescription = tab.label)
               }
-            ) {
+            } else {
               Icon(imageVector = icon, contentDescription = tab.label)
             }
-          } else {
-            Icon(imageVector = icon, contentDescription = tab.label)
-          }
-        },
-        label = { Text(tab.label) },
-        colors =
-          NavigationBarItemDefaults.colors(
-            selectedIconColor = cs.primary,
-            selectedTextColor = cs.primary,
-            indicatorColor = cs.primaryContainer,
-            unselectedIconColor = cs.onSurfaceVariant,
-            unselectedTextColor = cs.onSurfaceVariant,
-          ),
-      )
+          },
+          label = { Text(tab.label) },
+          colors =
+            NavigationBarItemDefaults.colors(
+              selectedIconColor = cs.primary,
+              selectedTextColor = cs.primary,
+              indicatorColor = cs.primaryContainer,
+              unselectedIconColor = cs.onSurfaceVariant,
+              unselectedTextColor = cs.onSurfaceVariant,
+            ),
+        )
+      }
     }
   }
 }
 
 @Composable
-private fun PadVaultNavigationRail(
+private fun SweetBytesNavigationRail(
   selectedTab: StoreTab,
   vaultBadgeCount: Int,
   onSelectTab: (StoreTab) -> Unit,
@@ -469,6 +542,7 @@ private fun PadVaultNavigationRail(
         when (tab) {
           StoreTab.STORE ->
             if (selected) Icons.Rounded.SportsEsports else Icons.Outlined.SportsEsports
+          StoreTab.RANDOM -> if (selected) Icons.Rounded.Shuffle else Icons.Outlined.Shuffle
           StoreTab.SPECS -> if (selected) Icons.Rounded.Memory else Icons.Outlined.Memory
           StoreTab.VAULT ->
             if (selected) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder

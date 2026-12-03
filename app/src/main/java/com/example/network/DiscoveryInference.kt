@@ -198,6 +198,100 @@ object DiscoveryInference {
     return (dollars * 100).toInt().coerceAtLeast(0)
   }
 
+  fun isConfirmedAndroidRelease(
+    text: String,
+    explicitAndroidPlatform: Boolean = false,
+  ): Boolean {
+    val lower = text.lowercase()
+    val explicitlyNonAndroidOnly =
+      listOf(
+          "ios only",
+          "iphone only",
+          "ipad only",
+          "windows only",
+          "pc only",
+          "mac only",
+          "macos only",
+          "linux only",
+          "desktop only",
+          "no android",
+          "not on android",
+          "not available on android",
+        )
+        .any { lower.contains(it) }
+    if (explicitlyNonAndroidOnly) return false
+
+    if (explicitAndroidPlatform) return true
+
+    return lower.contains("android") ||
+      lower.contains(".apk") ||
+      lower.contains("apk") ||
+      lower.contains("play.google.com") ||
+      lower.contains("f-droid") ||
+      lower.contains("fdroid") ||
+      lower.contains("izzyondroid")
+  }
+
+  fun extractSupportedPlatforms(
+    text: String,
+    includeAndroidDefault: Boolean = true,
+  ): List<String> {
+    val lower = text.lowercase()
+    return buildList {
+      if (includeAndroidDefault || lower.contains("android") || lower.contains("apk")) {
+        add("Android")
+      }
+      if (lower.contains("windows") || lower.contains("pc") || lower.contains("steam")) add("PC")
+      if (lower.contains("linux")) add("Linux")
+      if (lower.contains("macos") || lower.contains("mac os")) add("macOS")
+      if (lower.contains("ios") || lower.contains("iphone") || lower.contains("ipad")) add("iOS")
+      if (lower.contains("web") || lower.contains("html5") || lower.contains("browser")) add("Web")
+    }.distinct()
+  }
+
+  fun estimateRamAndStorage(
+    text: String,
+    dimension: GameDimension,
+    baseStorageMb: Int,
+  ): Triple<Int, Int, Int> {
+    val lower = text.lowercase()
+    val isHeavy3d =
+      dimension == GameDimension.THREE_D ||
+        lower.contains("unreal") ||
+        lower.contains("vulkan") ||
+        lower.contains("open world") ||
+        lower.contains("console") ||
+        lower.contains("high graphics") ||
+        lower.contains("ray")
+    val isMidUnity =
+      lower.contains("unity") ||
+        lower.contains("godot") ||
+        lower.contains("3d") ||
+        lower.contains("multiplayer")
+
+    val minRam =
+      when {
+        isHeavy3d -> 4
+        isMidUnity -> 3
+        lower.contains("pixel") || lower.contains("retro") || lower.contains("8-bit") -> 1
+        else -> 2
+      }
+    val recRam =
+      when {
+        isHeavy3d -> 8
+        isMidUnity -> 4
+        else -> (minRam + 2).coerceAtMost(4)
+      }
+    val estStorage =
+      when {
+        baseStorageMb >= 500 -> (baseStorageMb * 1.15).toInt()
+        isHeavy3d -> maxOf(baseStorageMb, 920)
+        isMidUnity -> maxOf(baseStorageMb, 280)
+        else -> (baseStorageMb * 1.15).toInt().coerceAtLeast(baseStorageMb + 8)
+      }
+    return Triple(minRam, recRam, estStorage)
+  }
+
   private fun formatPrice(priceCents: Int): String {
     val dollars = priceCents / 100
     val cents = priceCents % 100

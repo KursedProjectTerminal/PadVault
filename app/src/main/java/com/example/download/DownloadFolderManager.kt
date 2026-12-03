@@ -94,7 +94,7 @@ object DownloadFolderManager {
         val bytesProvider: (java.io.OutputStream) -> Unit = { outputStream ->
           if (assetUrl != null) {
             val request =
-              Request.Builder().url(assetUrl).header("User-Agent", "PadVault-Android").build()
+              Request.Builder().url(assetUrl).header("User-Agent", "SweetBytes-Android").build()
             client.newCall(request).execute().use { response ->
               if (!response.isSuccessful) {
                 throw IllegalStateException("Server returned HTTP ${response.code}")
@@ -144,10 +144,10 @@ object DownloadFolderManager {
         } else {
           val baseDir =
             context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
-          val targetDir = File(baseDir, "PadVault").apply { mkdirs() }
+          val targetDir = File(baseDir, "SweetBytes").apply { mkdirs() }
           val outFile = File(targetDir, fileName)
           outFile.outputStream().use { out -> bytesProvider(out) }
-          "App Downloads/PadVault/$fileName"
+          "App Downloads/SweetBytes/$fileName"
         }
       }
     }

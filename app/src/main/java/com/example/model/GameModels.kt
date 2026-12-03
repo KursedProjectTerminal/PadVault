@@ -81,20 +81,29 @@ enum class AdsFilter(val label: String) {
 }
 
 enum class AppThemeMode(val label: String, val subtitle: String) {
-  DARK("Dark Mode", "Midnight Console"),
-  LIGHT("Light Mode", "Clean Studio"),
-  DUCK_DETECTIVE("Duck Detective", "Noir Trench & Gold"),
-  PINK_PURPLE_FLOWER("Pink & Purple Flower", "Sakura Blossom"),
-  RAINY_FROG("Rainy Frog", "Mossy Pond & Rain"),
+  DARK("Dark Mode", "Fudge Brownie & Cherry Soda"),
+  LIGHT("Light Mode", "Vanilla Cream & Diner Glaze"),
+  DUCK_DETECTIVE("Duck Detective", "Butterscotch & Root Beer Noir"),
+  PINK_PURPLE_FLOWER("Pink & Purple Flower", "Cotton Candy & Berry Taffy"),
+  RAINY_FROG("Rainy Frog", "Mint Chip & Key Lime Pond"),
 }
 
 enum class SortOption(val label: String) {
   PRIORITY("Controller → Indie"),
   BEST_FOR_PHONE("Best for Your Phone"),
+  RAM_LOW_HIGH("RAM: Lowest First"),
+  RAM_HIGH_LOW("RAM: Highest First"),
+  STORAGE_SMALLEST("Storage: Smallest First"),
+  STORAGE_LARGEST("Storage: Largest First"),
   PRICE_LOW_HIGH("Price: Low → High"),
   PRICE_HIGH_LOW("Price: High → Low"),
-  STORAGE_SMALLEST("Est. Size: Smallest"),
   TOP_RATED("Top Rated"),
+}
+
+enum class SpecIntensityFilter(val label: String) {
+  ALL("All Specs"),
+  ONLY_INTENSE("Spec-Intense Only"),
+  NONE_INTENSE("No Spec-Intense"),
 }
 
 enum class PictureFilter(val label: String) {
@@ -103,16 +112,53 @@ enum class PictureFilter(val label: String) {
   NO_PICTURES("No Pictures"),
 }
 
+enum class PlayStoreFilter(val label: String) {
+  ALL("All Stores"),
+  ON_GOOGLE_PLAY("On Play Store"),
+  NOT_ON_GOOGLE_PLAY("Not on Play Store"),
+}
+
+enum class ControllerFilter(val label: String) {
+  ALL("All Inputs"),
+  FULL_BLUETOOTH("Full BT Pad"),
+  ANY_CONTROLLER("BT + Partial Pad"),
+  TOUCH_INCLUDED("Touch Included"),
+}
+
+enum class PriceFilter(val label: String) {
+  ALL("Any Price"),
+  FREE_ONLY("Free"),
+  UNDER_5("Under $5"),
+  PAID_ONLY("Paid"),
+}
+
+enum class MinRatingFilter(val label: String, val minRating: Float) {
+  ALL("Any Rating", 0f),
+  FOUR_PLUS("4.0+ ★", 4.0f),
+  FOUR_FIVE_PLUS("4.5+ ★", 4.5f),
+}
+
+enum class StorageSizeFilter(val label: String, val maxMb: Int) {
+  ALL("Any Size", Int.MAX_VALUE),
+  LIGHT_UNDER_150MB("Light <150 MB", 150),
+  COMPACT_UNDER_500MB("Compact <500 MB", 500),
+}
+
 enum class SourcePlatform(val label: String) {
   GITHUB("GitHub"),
   ITCH_IO("Itch.io"),
   FDROID("F-Droid"),
+  IZZY_ON_DROID("IzzyOnDroid"),
   GOOGLE_PLAY("Google Play"),
   PATREON("Patreon"),
   KO_FI("Ko-fi"),
   GITLAB("GitLab"),
   CODEBERG("Codeberg"),
+  GAMEJOLT("Game Jolt"),
+  STEAM("Steam"),
+  ARCHIVE_ORG("Archive.org"),
   GAMERPOWER("GamerPower"),
+  CHEAPSHARK("Store Deals"),
   GEFORCE_NOW("GeForce NOW"),
   FREETOGAME("FreeToGame"),
   REDDIT_CREATOR("Reddit / Web"),
@@ -204,6 +250,8 @@ data class LocalGame(
   val description: String,
   val specs: GameSpecs,
   val creatorImageUrls: List<String> = emptyList(),
+  val hasAndroidVersion: Boolean = true,
+  val supportedPlatforms: List<String> = listOf("Android"),
   val primarySource: SourcePlatform = SourcePlatform.GITHUB,
   val additionalSources: Set<SourcePlatform> = emptySet(),
   val alsoOnGooglePlay: Boolean = false,
@@ -224,6 +272,20 @@ data class LocalGame(
 
   val hasPictures: Boolean
     get() = creatorImageUrls.isNotEmpty()
+
+  val isSpecIntense: Boolean
+    get() =
+      specs.minRamGb >= 4 ||
+        specs.recRamGb >= 6 ||
+        specs.estimatedTotalStorageMb >= 800 ||
+        (dimension == GameDimension.THREE_D && specs.minRamGb >= 3)
+
+  val isSmallDev: Boolean
+    get() =
+      isIndie &&
+        reviewCount < 2500 &&
+        primarySource != SourcePlatform.GEFORCE_NOW &&
+        primarySource != SourcePlatform.STEAM
 
   val isOnGooglePlay: Boolean
     get() =

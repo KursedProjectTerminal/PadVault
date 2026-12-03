@@ -46,6 +46,7 @@ import com.example.hardware.DeviceHardwareChecker
 import com.example.hardware.DeviceHardwareProfile
 import com.example.model.ControllerSupport
 import com.example.model.LocalGame
+import com.example.ui.components.SweetAwningStrip
 import com.example.ui.theme.StatusFail
 import com.example.ui.theme.StatusPass
 import com.example.ui.theme.StatusWarn
@@ -74,16 +75,17 @@ fun SpecsLabScreen(
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item(key = "specs_header") {
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
           text = "Device Specs Lab",
           style = MaterialTheme.typography.headlineMedium,
         )
         Text(
-          text = "Live hardware, Bluetooth pad readiness & recommendation settings.",
+          text = "Check live hardware, Bluetooth pads & SweetBytes readiness.",
           style = MaterialTheme.typography.bodyMedium,
           color = cs.onSurfaceVariant,
         )
+        SweetAwningStrip(modifier = Modifier.padding(top = 2.dp))
       }
     }
 

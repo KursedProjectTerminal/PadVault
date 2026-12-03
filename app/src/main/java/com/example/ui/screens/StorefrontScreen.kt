@@ -50,6 +50,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -61,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,16 +88,22 @@ import com.example.hardware.DeviceHardwareProfile
 import com.example.model.AdsFilter
 import com.example.model.AppThemeMode
 import com.example.model.ContentRatingFilter
+import com.example.model.ControllerFilter
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
 import com.example.model.IapFilter
 import com.example.model.LocalGame
+import com.example.model.MinRatingFilter
 import com.example.model.OrientationFilter
 import com.example.model.PictureFilter
 import com.example.model.PixelArtFilter
+import com.example.model.PlayStoreFilter
+import com.example.model.PriceFilter
 import com.example.model.SortOption
 import com.example.model.SourcePlatform
+import com.example.model.SpecIntensityFilter
+import com.example.model.StorageSizeFilter
 import com.example.ui.LiveDiscoveryState
 import com.example.ui.RecommendationMatch
 import com.example.ui.StoreFilterState
@@ -106,12 +114,14 @@ import com.example.ui.components.PaymentMethodPill
 import com.example.ui.components.PriorityPill
 import com.example.ui.components.RegionPill
 import com.example.ui.components.SpecBadgeChip
+import com.example.ui.components.SweetAwningStrip
 import com.example.ui.components.ThemeAmbientDecor
 import com.example.ui.theme.LocalAppThemeMode
 import com.example.ui.theme.StatusFail
 import com.example.ui.theme.StatusPass
 import com.example.ui.theme.StatusWarn
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StorefrontScreen(
   games: List<LocalGame>,
@@ -122,19 +132,26 @@ fun StorefrontScreen(
   deviceProfile: DeviceHardwareProfile?,
   personalization: PersonalizationSettings,
   liveDiscoveryState: LiveDiscoveryState,
+  isPullRefreshing: Boolean,
+  discoveryPage: Int,
   downloadDestination: DownloadDestination,
   onOpenThemeStudio: () -> Unit,
   onOpenPersonalization: () -> Unit,
   onOpenAllFilters: () -> Unit,
   onSyncLiveGames: () -> Unit,
+  onPullRefreshStore: () -> Unit,
+  onLoadMoreLiveGames: () -> Unit,
   onChooseDownloadFolder: () -> Unit,
   onSearchChange: (String) -> Unit,
   onToggleIncludeCloudGames: () -> Unit,
   onToggleOfflineOnly: () -> Unit,
   onToggleBtControllerOnly: () -> Unit,
   onToggleNotOnGooglePlayOnly: () -> Unit,
+  onSelectPlayStoreFilter: (PlayStoreFilter) -> Unit,
+  onSelectPriceFilter: (PriceFilter) -> Unit,
   onSelectDimensionFilter: (DimensionFilter) -> Unit,
   onSelectOrientationFilter: (OrientationFilter) -> Unit,
+  onSelectSpecIntensityFilter: (SpecIntensityFilter) -> Unit,
   onSelectSort: (SortOption) -> Unit,
   onClearFilters: () -> Unit,
   onOpenGame: (String) -> Unit,
@@ -150,11 +167,13 @@ fun StorefrontScreen(
     remember(filters) {
       listOf(
           filters.offlineOnly,
-          filters.btControllerOnly,
+          filters.controllerFilter != ControllerFilter.ALL || filters.btControllerOnly,
           filters.indieOnly,
-          filters.freeOnly,
+          filters.priceFilter != PriceFilter.ALL || filters.freeOnly,
           filters.hideRegionLocked,
-          filters.notOnGooglePlayOnly,
+          filters.playStoreFilter != PlayStoreFilter.ALL || filters.notOnGooglePlayOnly,
+          filters.minRatingFilter != MinRatingFilter.ALL,
+          filters.storageFilter != StorageSizeFilter.ALL,
           filters.pictureFilter != PictureFilter.ALL,
           filters.dimensionFilter != DimensionFilter.ALL,
           filters.orientationFilter != OrientationFilter.ALL,
@@ -163,17 +182,23 @@ fun StorefrontScreen(
           filters.gachaFilter != GachaFilter.ALL,
           filters.iapFilter != IapFilter.ALL,
           filters.adsFilter != AdsFilter.ALL,
+          filters.specIntensityFilter != SpecIntensityFilter.ALL,
           filters.selectedSource != null,
           filters.selectedGenre != null,
         )
         .count { it }
     }
 
-  LazyColumn(
-    modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+  PullToRefreshBox(
+    isRefreshing = isPullRefreshing,
+    onRefresh = onPullRefreshStore,
+    modifier = modifier.fillMaxSize().testTag("store_pull_to_refresh"),
   ) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
     // Header Brand + Theme Studio + Pad Status
     item(key = "header") {
       StoreTopHeader(
@@ -447,10 +472,49 @@ fun StorefrontScreen(
           )
 
           FilterChip(
+            selected = filters.playStoreFilter == PlayStoreFilter.ON_GOOGLE_PLAY,
+            onClick = {
+              onSelectPlayStoreFilter(
+                if (filters.playStoreFilter == PlayStoreFilter.ON_GOOGLE_PLAY) {
+                  PlayStoreFilter.ALL
+                } else {
+                  PlayStoreFilter.ON_GOOGLE_PLAY
+                }
+              )
+            },
+            modifier = Modifier.testTag("filter_on_google_play"),
+            label = { Text("On Play Store") },
+          )
+
+          FilterChip(
             selected = filters.notOnGooglePlayOnly,
             onClick = onToggleNotOnGooglePlayOnly,
             modifier = Modifier.testTag("filter_not_on_google_play"),
             label = { Text("Not on Google Play") },
+          )
+
+          FilterChip(
+            selected = filters.priceFilter == PriceFilter.FREE_ONLY,
+            onClick = {
+              onSelectPriceFilter(
+                if (filters.priceFilter == PriceFilter.FREE_ONLY) PriceFilter.ALL
+                else PriceFilter.FREE_ONLY
+              )
+            },
+            modifier = Modifier.testTag("quick_filter_free"),
+            label = { Text("Free") },
+          )
+
+          FilterChip(
+            selected = filters.priceFilter == PriceFilter.UNDER_5,
+            onClick = {
+              onSelectPriceFilter(
+                if (filters.priceFilter == PriceFilter.UNDER_5) PriceFilter.ALL
+                else PriceFilter.UNDER_5
+              )
+            },
+            modifier = Modifier.testTag("quick_filter_under5"),
+            label = { Text("Under $5") },
           )
 
           DimensionFilter.entries.filter { it != DimensionFilter.ALL }.forEach { dim ->
@@ -478,6 +542,20 @@ fun StorefrontScreen(
               label = { Text(orient.label) },
             )
           }
+
+          SpecIntensityFilter.entries.filter { it != SpecIntensityFilter.ALL }.forEach { specFilter ->
+            FilterChip(
+              selected = filters.specIntensityFilter == specFilter,
+              onClick = {
+                onSelectSpecIntensityFilter(
+                  if (filters.specIntensityFilter == specFilter) SpecIntensityFilter.ALL
+                  else specFilter
+                )
+              },
+              modifier = Modifier.testTag("quick_filter_${specFilter.name.lowercase()}"),
+              label = { Text(specFilter.label) },
+            )
+          }
         }
       }
     }
@@ -492,13 +570,13 @@ fun StorefrontScreen(
         Column {
           Text(
             text =
-              if (personalization.includeCloudGames) "${games.size} Real Games (Local + Cloud)"
-              else "${games.size} Real Local Games",
+              if (personalization.includeCloudGames) "${games.size} Android Games (Local + Cloud)"
+              else "${games.size} Android Local Games",
             style = MaterialTheme.typography.titleMedium,
             color = cs.onBackground,
           )
           Text(
-            text = "Sorted by ${filters.sortOption.label}",
+            text = "Sorted by ${filters.sortOption.label} • Pull down to refresh",
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant,
           )
@@ -571,9 +649,12 @@ fun StorefrontScreen(
         listOf(
             SortOption.PRIORITY,
             SortOption.BEST_FOR_PHONE,
+            SortOption.RAM_LOW_HIGH,
+            SortOption.RAM_HIGH_LOW,
+            SortOption.STORAGE_SMALLEST,
+            SortOption.STORAGE_LARGEST,
             SortOption.PRICE_LOW_HIGH,
             SortOption.PRICE_HIGH_LOW,
-            SortOption.STORAGE_SMALLEST,
           )
           .forEach { option ->
             val active = filters.sortOption == option
@@ -614,12 +695,12 @@ fun StorefrontScreen(
             if (liveDiscoveryState is LiveDiscoveryState.Loading) {
               CircularProgressIndicator(color = cs.primary)
               Text(
-                text = "Discovering Real Games Across the Web…",
+                text = "Discovering Android Games Across the Web…",
                 style = MaterialTheme.typography.titleMedium,
               )
               Text(
                 text =
-                  "Checking Itch.io, GitHub, F-Droid, Google Play, GitLab, Codeberg, GamerPower, Patreon/Reddit & FreeToGame.",
+                  "Checking Google Play, Itch.io, F-Droid, IzzyOnDroid, GitHub, Game Jolt, Archive.org, GitLab, Codeberg, GamerPower & Patreon/Reddit.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
               )
@@ -689,10 +770,58 @@ fun StorefrontScreen(
           onToggleWishlist = { onToggleWishlist(game.id) },
         )
       }
+
+      item(key = "load_more_footer") {
+        Surface(
+          shape = RoundedCornerShape(16.dp),
+          color = cs.surfaceVariant,
+          border = BorderStroke(1.dp, cs.outline),
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text =
+                "Showing ${games.size} matching games (${totalCatalogCount} loaded across ${if (personalization.includeCloudGames) "16+" else "13+"} stores & creator hubs • Batch #$discoveryPage)",
+              style = MaterialTheme.typography.bodySmall,
+              color = cs.onSurfaceVariant,
+            )
+            Button(
+              onClick = onLoadMoreLiveGames,
+              enabled = liveDiscoveryState !is LiveDiscoveryState.Loading,
+              colors = ButtonDefaults.buttonColors(containerColor = cs.primary),
+              modifier = Modifier.fillMaxWidth().testTag("load_more_games_button"),
+            ) {
+              if (liveDiscoveryState is LiveDiscoveryState.Loading) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(16.dp),
+                  strokeWidth = 2.dp,
+                  color = cs.onPrimary,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Scanning More Stores (${liveDiscoveryState.discoveredSoFar})…", color = cs.onPrimary)
+              } else {
+                Icon(
+                  imageVector = Icons.Rounded.Refresh,
+                  contentDescription = null,
+                  tint = cs.onPrimary,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Load More Games from Play Store & Web", color = cs.onPrimary)
+              }
+            }
+          }
+        }
+      }
     }
 
     item(key = "footer_spacer") {
       Spacer(modifier = Modifier.height(12.dp))
+    }
     }
   }
 }
@@ -706,103 +835,112 @@ private fun StoreTopHeader(
 ) {
   val cs = MaterialTheme.colorScheme
   val controllerCount = deviceProfile?.connectedControllers?.size ?: 0
-  Row(
+  Column(
     modifier = Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Text(
-          text = "PadVault",
-          style = MaterialTheme.typography.headlineMedium,
-          color = cs.onBackground,
-        )
-        Surface(
-          shape = RoundedCornerShape(6.dp),
-          color = cs.primaryContainer,
-          border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f)),
-        ) {
-          Text(
-            text = "LOCAL",
-            style = MaterialTheme.typography.labelSmall,
-            color = cs.primary,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-          )
-        }
-      }
-      Text(
-        text = themeMode.label,
-        style = MaterialTheme.typography.bodySmall,
-        color = cs.onSurfaceVariant,
-      )
-    }
-
     Row(
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = cs.surfaceVariant,
-        border = BorderStroke(1.dp, cs.outline),
-        modifier =
-          Modifier.minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onOpenThemeStudio)
-            .testTag("open_theme_studio_button"),
-      ) {
+      Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
         Row(
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(5.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Icon(
-            imageVector = Icons.Rounded.Palette,
-            contentDescription = "Switch UI theme",
-            tint = cs.primary,
-            modifier = Modifier.size(16.dp),
-          )
           Text(
-            text = "Theme",
-            style = MaterialTheme.typography.labelMedium,
-            color = cs.onSurface,
+            text = "SweetBytes",
+            style = MaterialTheme.typography.headlineMedium,
+            color = cs.onBackground,
           )
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = cs.primaryContainer,
+            border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f)),
+          ) {
+            Text(
+              text = "LOCAL",
+              style = MaterialTheme.typography.labelSmall,
+              color = cs.primary,
+              modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+            )
+          }
         }
+        Text(
+          text = "${themeMode.label} • ${themeMode.subtitle}",
+          style = MaterialTheme.typography.bodySmall,
+          color = cs.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
       }
 
-      Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (controllerCount > 0) cs.primaryContainer else cs.surface,
-        border = BorderStroke(1.dp, if (controllerCount > 0) cs.primary else cs.outline),
-        modifier =
-          Modifier.minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onOpenSpecsLab)
-            .testTag("header_pad_status_pill"),
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = cs.surfaceVariant,
+          border = BorderStroke(1.dp, cs.outline),
+          modifier =
+            Modifier.minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(14.dp))
+              .clickable(onClick = onOpenThemeStudio)
+              .testTag("open_theme_studio_button"),
         ) {
-          Box(
-            modifier =
-              Modifier.size(8.dp)
-                .clip(CircleShape)
-                .background(if (controllerCount > 0) cs.primary else cs.secondary)
-          )
-          Text(
-            text = if (controllerCount > 0) "$controllerCount Pad" else "Specs",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (controllerCount > 0) cs.primary else cs.onSurface,
-          )
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Palette,
+              contentDescription = "Switch UI theme",
+              tint = cs.primary,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = "Theme",
+              style = MaterialTheme.typography.labelMedium,
+              color = cs.onSurface,
+            )
+          }
+        }
+
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = if (controllerCount > 0) cs.primaryContainer else cs.surface,
+          border = BorderStroke(1.dp, if (controllerCount > 0) cs.primary else cs.outline),
+          modifier =
+            Modifier.minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(14.dp))
+              .clickable(onClick = onOpenSpecsLab)
+              .testTag("header_pad_status_pill"),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              modifier =
+                Modifier.size(8.dp)
+                  .clip(CircleShape)
+                  .background(if (controllerCount > 0) cs.primary else cs.secondary)
+            )
+            Text(
+              text = if (controllerCount > 0) "$controllerCount Pad" else "Specs",
+              style = MaterialTheme.typography.labelMedium,
+              color = if (controllerCount > 0) cs.primary else cs.onSurface,
+            )
+          }
         }
       }
     }
+
+    SweetAwningStrip(modifier = Modifier.padding(top = 2.dp))
   }
 }
 
@@ -845,9 +983,9 @@ private fun PhoneAndPlayRecommendationsSection(
             Text(
               text =
                 if (personalization.usePhoneSpecsForRecs && deviceProfile != null) {
-                  "Best for ${deviceProfile.deviceModel}"
+                  "Sweet Picks for ${deviceProfile.deviceModel}"
                 } else {
-                  "Phone & Google Play Match"
+                  "Sweet Picks • Phone & Play"
                 },
               style = MaterialTheme.typography.titleSmall,
               color = cs.onSurface,
@@ -987,6 +1125,7 @@ private fun StoreHeroBanner(
               )
             )
       )
+      ThemeAmbientDecor(modifier = Modifier.fillMaxSize())
       Column(
         modifier = Modifier.fillMaxSize().padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -1067,10 +1206,10 @@ fun GameStoreCard(
     modifier =
       modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(20.dp))
+        .clip(RoundedCornerShape(22.dp))
         .clickable(onClick = onClick)
         .testTag("game_card_${game.id}"),
-    shape = RoundedCornerShape(20.dp),
+    shape = RoundedCornerShape(22.dp),
     color = cs.surface,
     border = BorderStroke(1.dp, cs.outline),
   ) {
@@ -1241,6 +1380,16 @@ fun GameStoreCard(
             icon = Icons.Rounded.Memory,
             accent = cs.primary,
           )
+          if (game.isSpecIntense) {
+            SpecBadgeChip(
+              label = "Spec-Intense",
+              accent = cs.secondary,
+            )
+          }
+          SpecBadgeChip(
+            label = game.supportedPlatforms.joinToString(" + "),
+            accent = cs.primary,
+          )
           SpecBadgeChip(
             label = game.specs.minAndroidLabel,
             icon = Icons.Rounded.Smartphone,
@@ -1314,12 +1463,12 @@ fun GameStoreCard(
               ) {
                 Icon(
                   imageVector = Icons.Rounded.CheckCircle,
-                  contentDescription = "In Vault",
+                  contentDescription = "In Stash",
                   tint = cs.primary,
                   modifier = Modifier.size(16.dp),
                 )
                 Text(
-                  text = "In Vault",
+                  text = "In Stash",
                   style = MaterialTheme.typography.labelSmall,
                   color = cs.primary,
                 )

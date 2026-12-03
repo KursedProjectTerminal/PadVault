@@ -6,6 +6,7 @@ import com.example.hardware.DeviceHardwareProfile
 import com.example.model.AdsFilter
 import com.example.model.ContentRating
 import com.example.model.ContentRatingFilter
+import com.example.model.ControllerFilter
 import com.example.model.ControllerSupport
 import com.example.model.CreatorPaymentMethod
 import com.example.model.DimensionFilter
@@ -15,12 +16,17 @@ import com.example.model.GameGenre
 import com.example.model.GameSpecs
 import com.example.model.IapFilter
 import com.example.model.LocalGame
+import com.example.model.MinRatingFilter
 import com.example.model.OrientationFilter
 import com.example.model.PictureFilter
 import com.example.model.PixelArtFilter
+import com.example.model.PlayStoreFilter
+import com.example.model.PriceFilter
 import com.example.model.ScreenOrientationMode
 import com.example.model.SortOption
 import com.example.model.SourcePlatform
+import com.example.model.SpecIntensityFilter
+import com.example.model.StorageSizeFilter
 import com.example.network.CatalogFeedParsers
 import com.example.network.DiscoveryInference
 import com.example.ui.PadVaultViewModel
@@ -30,6 +36,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class StoreCatalogFilterTest {
 
@@ -461,5 +468,275 @@ class StoreCatalogFilterTest {
     assertEquals(1, stubs.size)
     assertEquals("12345", Regex("""/app/(\d+)""").find(stubs[0].steamUrl!!)?.groupValues?.getOrNull(1))
     assertNotNull(stubs.firstOrNull())
+  }
+
+  @Test
+  fun optionalFilters_filterPlayStoreControllerPriceRatingAndStorage() {
+    val catalog = testFixtures
+    val onPlayOnly =
+      PadVaultViewModel.applyFiltersAndSort(
+        catalog,
+        StoreFilterState(playStoreFilter = PlayStoreFilter.ON_GOOGLE_PLAY),
+      )
+    assertTrue(onPlayOnly.isNotEmpty())
+    assertTrue(onPlayOnly.all { it.isOnGooglePlay })
+
+    val anyController =
+      PadVaultViewModel.applyFiltersAndSort(
+        catalog,
+        StoreFilterState(controllerFilter = ControllerFilter.ANY_CONTROLLER),
+      )
+    assertTrue(
+      anyController.all {
+        it.controllerSupport == ControllerSupport.FULL_BLUETOOTH ||
+          it.controllerSupport == ControllerSupport.PARTIAL_CONTROLLER
+      }
+    )
+
+    val underFive =
+      PadVaultViewModel.applyFiltersAndSort(
+        catalog,
+        StoreFilterState(priceFilter = PriceFilter.UNDER_5),
+      )
+    assertTrue(underFive.all { it.priceCents <= 499 })
+
+    val paidOnly =
+      PadVaultViewModel.applyFiltersAndSort(
+        catalog,
+        StoreFilterState(priceFilter = PriceFilter.PAID_ONLY),
+      )
+    assertTrue(paidOnly.isNotEmpty())
+    assertTrue(paidOnly.all { it.priceCents > 0 })
+
+    val fourFivePlus =
+      PadVaultViewModel.applyFiltersAndSort(
+        catalog,
+        StoreFilterState(minRatingFilter = MinRatingFilter.FOUR_FIVE_PLUS),
+      )
+    assertTrue(fourFivePlus.all { it.rating >= 4.5f })
+
+    val compactOnly =
+      PadVaultViewModel.applyFiltersAndSort(
+        catalog,
+        StoreFilterState(storageFilter = StorageSizeFilter.COMPACT_UNDER_500MB),
+      )
+    assertTrue(compactOnly.all { it.specs.estimatedTotalStorageMb <= 500 })
+  }
+
+  @Test
+  fun multiStoreParsers_parseFDroidListingPlayStubsArchiveAndDeals() {
+    val fdroidHtml =
+      """
+      <a class="package-header" href="/en/packages/org.example.padgame/">
+        <img class="package-icon" src="/repo/org.example.padgame/en-US/icon.png" />
+        <h4 class="package-name">Pad Dungeon</h4>
+        <span class="package-summary">Offline roguelike with gamepad support</span>
+      </a>
+      """.trimIndent()
+    val fdroidGames = CatalogFeedParsers.parseFDroidCategoryListingHtml(fdroidHtml)
+    assertEquals(1, fdroidGames.size)
+    assertEquals("Pad Dungeon", fdroidGames[0].title)
+    assertTrue(fdroidGames[0].hasPictures)
+
+    val playHtml =
+      """
+      <div>
+        <a href="/store/apps/details?id=com.studio.controllerquest">
+          <img src="https://play-lh.googleusercontent.com/abc123=w240" />
+          <span class="DdYX5">Controller Quest</span>
+        </a>
+      </div>
+      """.trimIndent()
+    val playStubs = CatalogFeedParsers.parsePlayStoreListingStubs(playHtml)
+    assertEquals(1, playStubs.size)
+    assertEquals("Controller Quest", playStubs[0].title)
+    assertTrue(playStubs[0].isOnGooglePlay)
+
+    val archiveJson =
+      """
+      {
+        "response": {
+          "docs": [
+            {
+              "identifier": "retro_pad_2025",
+              "title": "Retro Pad Blaster Android",
+              "creator": "Homebrew Dev",
+              "description": "Android arcade action game with controller support",
+              "downloads": 420
+            },
+            {
+              "identifier": "dos_only_2025",
+              "title": "DOS Only Adventure",
+              "creator": "PC Dev",
+              "description": "Windows only desktop release, no android",
+              "downloads": 120
+            }
+          ]
+        }
+      }
+      """.trimIndent()
+    val archiveGames = CatalogFeedParsers.parseArchiveOrgJson(archiveJson)
+    assertEquals(1, archiveGames.size)
+    assertEquals(SourcePlatform.ARCHIVE_ORG, archiveGames[0].primarySource)
+    assertTrue(archiveGames[0].hasAndroidVersion)
+    assertTrue(archiveGames[0].hasPictures)
+
+    val cheapSharkJson =
+      """
+      [
+        {
+          "title": "Dead Cells",
+          "dealID": "d123",
+          "gameID": "999",
+          "salePrice": "4.99",
+          "normalPrice": "24.99",
+          "savings": "80.0",
+          "steamAppID": "588650",
+          "thumb": "https://cdn.example.com/dc.jpg",
+          "metacriticScore": "89"
+        }
+      ]
+      """.trimIndent()
+    val dealGames = CatalogFeedParsers.parseCheapSharkDealsJson(cheapSharkJson)
+    assertEquals(1, dealGames.size)
+    assertFalse(dealGames[0].hasAndroidVersion)
+    assertTrue(
+      PadVaultViewModel.applyFiltersAndSort(dealGames, StoreFilterState(), includeCloudGames = true).isEmpty()
+    )
+  }
+
+  @Test
+  fun ramAndStorageSorting_ordersBothDirectionsAccurately() {
+    val ramLowHigh =
+      PadVaultViewModel.applyFiltersAndSort(
+        testFixtures,
+        StoreFilterState(sortOption = SortOption.RAM_LOW_HIGH),
+      )
+    for (i in 0 until ramLowHigh.size - 1) {
+      assertTrue(ramLowHigh[i].specs.minRamGb <= ramLowHigh[i + 1].specs.minRamGb)
+    }
+
+    val ramHighLow =
+      PadVaultViewModel.applyFiltersAndSort(
+        testFixtures,
+        StoreFilterState(sortOption = SortOption.RAM_HIGH_LOW),
+      )
+    for (i in 0 until ramHighLow.size - 1) {
+      assertTrue(ramHighLow[i].specs.recRamGb >= ramHighLow[i + 1].specs.recRamGb)
+    }
+    assertEquals("t2", ramHighLow.first().id)
+
+    val storageSmallest =
+      PadVaultViewModel.applyFiltersAndSort(
+        testFixtures,
+        StoreFilterState(sortOption = SortOption.STORAGE_SMALLEST),
+      )
+    for (i in 0 until storageSmallest.size - 1) {
+      assertTrue(
+        storageSmallest[i].specs.estimatedTotalStorageMb <=
+          storageSmallest[i + 1].specs.estimatedTotalStorageMb
+      )
+    }
+
+    val storageLargest =
+      PadVaultViewModel.applyFiltersAndSort(
+        testFixtures,
+        StoreFilterState(sortOption = SortOption.STORAGE_LARGEST),
+      )
+    for (i in 0 until storageLargest.size - 1) {
+      assertTrue(
+        storageLargest[i].specs.estimatedTotalStorageMb >=
+          storageLargest[i + 1].specs.estimatedTotalStorageMb
+      )
+    }
+    assertEquals("t2", storageLargest.first().id)
+  }
+
+  @Test
+  fun specIntensityFilter_handlesAllOnlyAndNone() {
+    val all =
+      PadVaultViewModel.applyFiltersAndSort(
+        testFixtures,
+        StoreFilterState(specIntensityFilter = SpecIntensityFilter.ALL),
+      )
+    val onlyIntense =
+      PadVaultViewModel.applyFiltersAndSort(
+        testFixtures,
+        StoreFilterState(specIntensityFilter = SpecIntensityFilter.ONLY_INTENSE),
+      )
+    val noneIntense =
+      PadVaultViewModel.applyFiltersAndSort(
+        testFixtures,
+        StoreFilterState(specIntensityFilter = SpecIntensityFilter.NONE_INTENSE),
+      )
+
+    assertTrue(onlyIntense.isNotEmpty())
+    assertTrue(onlyIntense.all { it.isSpecIntense })
+    assertTrue(noneIntense.isNotEmpty())
+    assertTrue(noneIntense.none { it.isSpecIntense })
+    assertEquals(all.size, onlyIntense.size + noneIntense.size)
+  }
+
+  @Test
+  fun androidOnlyInvariant_excludesPcAndIosOnlyAndKeepsMultiplatformAndroid() {
+    assertFalse(DiscoveryInference.isConfirmedAndroidRelease("New RPG - iOS only release"))
+    assertFalse(DiscoveryInference.isConfirmedAndroidRelease("Retro Shooter (Windows only / Steam)"))
+    assertFalse(DiscoveryInference.isConfirmedAndroidRelease("Desktop only build, not on Android"))
+    assertTrue(DiscoveryInference.isConfirmedAndroidRelease("Available on Android, PC, and Linux"))
+
+    val pcOnly =
+      testFixtures.first().copy(
+        id = "pc_only_1",
+        hasAndroidVersion = false,
+        supportedPlatforms = listOf("PC"),
+      )
+    val multiPlatformAndroid =
+      testFixtures.first().copy(
+        id = "multi_android_1",
+        hasAndroidVersion = true,
+        supportedPlatforms = listOf("Android", "PC", "Linux"),
+      )
+
+    val results =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = testFixtures + pcOnly + multiPlatformAndroid,
+        filters = StoreFilterState(),
+        includeCloudGames = true,
+      )
+
+    assertFalse(results.any { it.id == "pc_only_1" })
+    assertTrue(results.any { it.id == "multi_android_1" })
+    assertTrue(results.all { it.hasAndroidVersion })
+  }
+
+  @Test
+  fun randomGamePicker_prefersSmallerDevsAndExcludesCurrentWhenPossible() {
+    val smallIndie = testFixtures.first { it.id == "t1" }
+    val bigPublisher =
+      testFixtures.first { it.id == "t2" }.copy(
+        id = "mega_pub",
+        isIndie = false,
+        reviewCount = 50_000,
+      )
+
+    val rng = Random(42)
+    var smallPicks = 0
+    repeat(100) {
+      val picked =
+        PadVaultViewModel.pickRandomGameWithSmallDevPreference(
+          games = listOf(smallIndie, bigPublisher),
+          random = rng,
+        )
+      if (picked?.id == smallIndie.id) smallPicks++
+    }
+    assertTrue("Expected heavy small-dev bias, got $smallPicks/100", smallPicks >= 80)
+
+    val rerolled =
+      PadVaultViewModel.pickRandomGameWithSmallDevPreference(
+        games = listOf(smallIndie, bigPublisher),
+        excludeId = smallIndie.id,
+        random = rng,
+      )
+    assertEquals(bigPublisher.id, rerolled?.id)
   }
 }

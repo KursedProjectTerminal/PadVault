@@ -1,6 +1,6 @@
 {
-  "name": "PadVault",
-  "description": "Local-only Android game store prioritizing Bluetooth controller and indie titles with full hardware specs, offline filtering, and price sorting.",
+  "name": "SweetBytes",
+  "description": "SweetBytes — an American-sweets-styled Android game store prioritizing Bluetooth controller & indie titles across Play Store and creator hubs, with full hardware specs, RAM/storage sorting, and a small-dev random game spinner.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

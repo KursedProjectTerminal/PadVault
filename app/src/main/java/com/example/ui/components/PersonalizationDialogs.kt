@@ -52,14 +52,20 @@ import com.example.hardware.DeviceHardwareProfile
 import com.example.model.AdsFilter
 import com.example.model.AppThemeMode
 import com.example.model.ContentRatingFilter
+import com.example.model.ControllerFilter
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
 import com.example.model.IapFilter
+import com.example.model.MinRatingFilter
 import com.example.model.OrientationFilter
 import com.example.model.PictureFilter
 import com.example.model.PixelArtFilter
+import com.example.model.PlayStoreFilter
+import com.example.model.PriceFilter
 import com.example.model.SourcePlatform
+import com.example.model.SpecIntensityFilter
+import com.example.model.StorageSizeFilter
 import com.example.ui.StoreFilterState
 import com.example.ui.theme.colorSchemeForTheme
 
@@ -96,7 +102,7 @@ fun ThemeStudioDialog(
               tint = cs.primary,
             )
             Text(
-              text = "UI Theme Studio",
+              text = "Flavor & Theme Studio",
               style = MaterialTheme.typography.titleLarge,
             )
           }
@@ -104,6 +110,8 @@ fun ThemeStudioDialog(
             Icon(Icons.Rounded.Close, contentDescription = "Close theme studio")
           }
         }
+
+        SweetAwningStrip()
 
         AppThemeMode.entries.forEach { mode ->
           val palette = colorSchemeForTheme(mode)
@@ -417,6 +425,11 @@ fun AllFiltersDialog(
   onToggleFreeOnly: () -> Unit,
   onToggleHideRegionLocked: () -> Unit,
   onToggleNotOnGooglePlayOnly: () -> Unit,
+  onSelectPlayStoreFilter: (PlayStoreFilter) -> Unit,
+  onSelectControllerFilter: (ControllerFilter) -> Unit,
+  onSelectPriceFilter: (PriceFilter) -> Unit,
+  onSelectMinRatingFilter: (MinRatingFilter) -> Unit,
+  onSelectStorageFilter: (StorageSizeFilter) -> Unit,
   onSelectPictureFilter: (PictureFilter) -> Unit,
   onSelectDimensionFilter: (DimensionFilter) -> Unit,
   onSelectOrientationFilter: (OrientationFilter) -> Unit,
@@ -425,6 +438,7 @@ fun AllFiltersDialog(
   onSelectGachaFilter: (GachaFilter) -> Unit,
   onSelectIapFilter: (IapFilter) -> Unit,
   onSelectAdsFilter: (AdsFilter) -> Unit,
+  onSelectSpecIntensityFilter: (SpecIntensityFilter) -> Unit,
   onSelectSource: (SourcePlatform?) -> Unit,
   onSelectGenre: (GameGenre?) -> Unit,
   onClearFilters: () -> Unit,
@@ -485,17 +499,6 @@ fun AllFiltersDialog(
               label = { Text("Offline Only") },
             )
             FilterChip(
-              selected = filters.btControllerOnly,
-              onClick = onToggleBtControllerOnly,
-              label = { Text("BT Controller") },
-            )
-            FilterChip(
-              selected = filters.notOnGooglePlayOnly,
-              onClick = onToggleNotOnGooglePlayOnly,
-              modifier = Modifier.testTag("dialog_filter_not_on_play"),
-              label = { Text("Not on Google Play") },
-            )
-            FilterChip(
               selected = filters.hideRegionLocked,
               onClick = onToggleHideRegionLocked,
               label = { Text("Region-Free Only") },
@@ -503,13 +506,84 @@ fun AllFiltersDialog(
             FilterChip(
               selected = filters.indieOnly,
               onClick = onToggleIndieOnly,
-              label = { Text("Indie") },
+              label = { Text("Indie Only") },
             )
-            FilterChip(
-              selected = filters.freeOnly,
-              onClick = onToggleFreeOnly,
-              label = { Text("Free") },
-            )
+          }
+
+          FilterSectionTitle("Google Play Store Availability")
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            PlayStoreFilter.entries.forEach { pf ->
+              FilterChip(
+                selected = filters.playStoreFilter == pf,
+                onClick = { onSelectPlayStoreFilter(pf) },
+                modifier = Modifier.testTag("filter_playstore_${pf.name.lowercase()}"),
+                label = { Text(pf.label) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Controller & Input Support")
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            ControllerFilter.entries.forEach { cf ->
+              FilterChip(
+                selected = filters.controllerFilter == cf,
+                onClick = { onSelectControllerFilter(cf) },
+                modifier = Modifier.testTag("filter_controller_${cf.name.lowercase()}"),
+                label = { Text(cf.label) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Price, Rating & Storage Size")
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            PriceFilter.entries.forEach { pr ->
+              FilterChip(
+                selected = filters.priceFilter == pr,
+                onClick = { onSelectPriceFilter(pr) },
+                modifier = Modifier.testTag("filter_price_${pr.name.lowercase()}"),
+                label = { Text(pr.label) },
+              )
+            }
+            MinRatingFilter.entries.forEach { mr ->
+              FilterChip(
+                selected = filters.minRatingFilter == mr,
+                onClick = { onSelectMinRatingFilter(mr) },
+                modifier = Modifier.testTag("filter_minrating_${mr.name.lowercase()}"),
+                label = { Text(mr.label) },
+              )
+            }
+            StorageSizeFilter.entries.forEach { sf ->
+              FilterChip(
+                selected = filters.storageFilter == sf,
+                onClick = { onSelectStorageFilter(sf) },
+                modifier = Modifier.testTag("filter_storage_${sf.name.lowercase()}"),
+                label = { Text(sf.label) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Hardware Spec Intensity")
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            SpecIntensityFilter.entries.forEach { si ->
+              FilterChip(
+                selected = filters.specIntensityFilter == si,
+                onClick = { onSelectSpecIntensityFilter(si) },
+                modifier = Modifier.testTag("filter_spec_intensity_${si.name.lowercase()}"),
+                label = { Text(si.label) },
+              )
+            }
           }
 
           FilterSectionTitle("2D / 3D & Art Style")
@@ -615,18 +689,20 @@ fun AllFiltersDialog(
             color = cs.onSurfaceVariant,
           )
 
-          FilterSectionTitle("Creator Source & Genre")
+          FilterSectionTitle("Creator Source & Genre (Android Only)")
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
-            SourcePlatform.entries.forEach { src ->
-              FilterChip(
-                selected = filters.selectedSource == src,
-                onClick = { onSelectSource(src) },
-                label = { Text(src.label) },
-              )
-            }
+            SourcePlatform.entries
+              .filter { it != SourcePlatform.CHEAPSHARK && it != SourcePlatform.STEAM }
+              .forEach { src ->
+                FilterChip(
+                  selected = filters.selectedSource == src,
+                  onClick = { onSelectSource(src) },
+                  label = { Text(src.label) },
+                )
+              }
             GameGenre.entries.forEach { genre ->
               FilterChip(
                 selected = filters.selectedGenre == genre,

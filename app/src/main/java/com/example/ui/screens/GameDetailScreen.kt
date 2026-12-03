@@ -391,7 +391,7 @@ fun GameDetailScreen(
                   modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("In My Vault", color = cs.primary)
+                Text("In My Stash", color = cs.primary)
               }
             } else {
               Button(
@@ -400,7 +400,7 @@ fun GameDetailScreen(
                 modifier = Modifier.testTag("vault_action_button"),
               ) {
                 Text(
-                  text = if (game.priceCents == 0) "Get Local Free" else "Add to Vault",
+                  text = if (game.priceCents == 0) "Get Local Free" else "Add to Stash",
                   color = cs.onPrimary,
                   fontWeight = FontWeight.Bold,
                 )
@@ -1211,7 +1211,7 @@ fun GameDetailScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = if (noteSavedFeedback) "Saved locally to PadVault" else "",
+              text = if (noteSavedFeedback) "Saved locally to SweetBytes" else "",
               style = MaterialTheme.typography.labelMedium,
               color = cs.primary,
             )

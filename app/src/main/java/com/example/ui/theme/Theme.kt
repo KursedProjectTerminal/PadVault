@@ -173,24 +173,24 @@ fun colorSchemeForTheme(mode: AppThemeMode): ColorScheme =
     AppThemeMode.RAINY_FROG -> RainyFrogPalette
   }
 
-val PadVaultShapes =
+val SweetBytesShapes =
   Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
   )
 
 @Composable
-fun PadVaultTheme(
+fun SweetBytesTheme(
   themeMode: AppThemeMode = AppThemeMode.DARK,
   content: @Composable () -> Unit,
 ) {
   CompositionLocalProvider(LocalAppThemeMode provides themeMode) {
     MaterialTheme(
       colorScheme = colorSchemeForTheme(themeMode),
-      typography = PadVaultTypography,
-      shapes = PadVaultShapes,
+      typography = SweetBytesTypography,
+      shapes = SweetBytesShapes,
       content = content,
     )
   }

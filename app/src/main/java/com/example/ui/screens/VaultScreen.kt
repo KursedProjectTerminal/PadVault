@@ -41,6 +41,7 @@ import com.example.data.GameUserState
 import com.example.download.DownloadDestination
 import com.example.hardware.DeviceHardwareProfile
 import com.example.model.LocalGame
+import com.example.ui.components.SweetAwningStrip
 
 @Composable
 fun VaultScreen(
@@ -94,36 +95,39 @@ fun VaultScreen(
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item(key = "vault_header") {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column {
-          Text(
-            text = "My Local Vault",
-            style = MaterialTheme.typography.headlineMedium,
-          )
-          Text(
-            text = "${inVaultGames.size} saved • $formattedTotalStorage",
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column {
+            Text(
+              text = "My SweetBytes Stash",
+              style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+              text = "${inVaultGames.size} saved • $formattedTotalStorage",
+              style = MaterialTheme.typography.bodySmall,
+              color = cs.onSurfaceVariant,
+            )
+          }
+
+          FilterChip(
+            selected = vaultOfflineOnly,
+            onClick = { vaultOfflineOnly = !vaultOfflineOnly },
+            modifier = Modifier.testTag("vault_offline_filter"),
+            label = { Text("Offline Only") },
+            leadingIcon = {
+              Icon(
+                imageVector = Icons.Rounded.WifiOff,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+              )
+            },
           )
         }
-
-        FilterChip(
-          selected = vaultOfflineOnly,
-          onClick = { vaultOfflineOnly = !vaultOfflineOnly },
-          modifier = Modifier.testTag("vault_offline_filter"),
-          label = { Text("Offline Only") },
-          leadingIcon = {
-            Icon(
-              imageVector = Icons.Rounded.WifiOff,
-              contentDescription = null,
-              modifier = Modifier.size(16.dp),
-            )
-          },
-        )
+        SweetAwningStrip()
       }
     }
 
@@ -198,12 +202,12 @@ fun VaultScreen(
               modifier = Modifier.size(44.dp),
             )
             Text(
-              text = "Your local vault is empty",
+              text = "Your SweetBytes stash is empty",
               style = MaterialTheme.typography.titleLarge,
             )
             Text(
               text =
-                "Bookmark games or add Bluetooth controller & indie titles to your local vault to track storage and download destinations.",
+                "Bookmark games or add Bluetooth controller & indie titles to your SweetBytes stash to track storage and download destinations.",
               style = MaterialTheme.typography.bodyMedium,
               color = cs.onSurfaceVariant,
             )
@@ -213,7 +217,7 @@ fun VaultScreen(
               colors = ButtonDefaults.buttonColors(containerColor = cs.primary),
               modifier = Modifier.testTag("vault_explore_store_button"),
             ) {
-              Text("Browse Local Store", color = cs.onPrimary)
+              Text("Browse SweetBytes", color = cs.onPrimary)
             }
           }
         }
@@ -232,7 +236,7 @@ fun VaultScreen(
               modifier = Modifier.size(18.dp),
             )
             Text(
-              text = "In Your Vault (${inVaultGames.size})",
+              text = "In Your Stash (${inVaultGames.size})",
               style = MaterialTheme.typography.titleMedium,
             )
           }

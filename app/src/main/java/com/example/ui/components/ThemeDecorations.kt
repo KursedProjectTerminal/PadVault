@@ -2,28 +2,65 @@ package com.example.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.unit.dp
 import com.example.model.AppThemeMode
 import com.example.ui.theme.LocalAppThemeMode
+
+/**
+ * Subtle American soda-fountain / candy-shop awning stripe divider.
+ */
+@Composable
+fun SweetAwningStrip(modifier: Modifier = Modifier) {
+  val cs = MaterialTheme.colorScheme
+  Canvas(modifier = modifier.fillMaxWidth().height(5.dp)) {
+    val stripeWidth = 18.dp.toPx()
+    val gap = 14.dp.toPx()
+    val colors = listOf(cs.primary, cs.secondary, cs.tertiary)
+    var x = -size.height
+    var idx = 0
+    while (x < size.width + stripeWidth) {
+      drawLine(
+        color = colors[idx % colors.size].copy(alpha = 0.45f),
+        start = Offset(x, size.height),
+        end = Offset(x + stripeWidth * 0.55f, 0f),
+        strokeWidth = stripeWidth * 0.48f,
+        cap = StrokeCap.Round,
+      )
+      x += stripeWidth + gap
+      idx++
+    }
+  }
+}
 
 @Composable
 fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
   val mode = LocalAppThemeMode.current
   val primary = MaterialTheme.colorScheme.primary
   val secondary = MaterialTheme.colorScheme.secondary
+  val tertiary = MaterialTheme.colorScheme.tertiary
 
   Canvas(modifier = modifier.fillMaxSize()) {
     val w = size.width
     val h = size.height
+
+    // Subtle candy-sprinkle accents shared lightly across every SweetBytes theme
+    drawSubtleSprinkles(w = w, h = h, c1 = primary, c2 = secondary, c3 = tertiary)
+
     when (mode) {
       AppThemeMode.DUCK_DETECTIVE -> {
-        // Noir clue magnifying glass + duck bill silhouette motif on the right
         val lensCenter = Offset(w * 0.84f, h * 0.42f)
         val r = minOf(w, h) * 0.22f
         drawCircle(
@@ -42,8 +79,8 @@ fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
           start = Offset(lensCenter.x + r * 0.72f, lensCenter.y + r * 0.72f),
           end = Offset(lensCenter.x + r * 1.45f, lensCenter.y + r * 1.45f),
           strokeWidth = 8f,
+          cap = StrokeCap.Round,
         )
-        // Little duck silhouette inside lens
         drawCircle(
           color = primary.copy(alpha = 0.55f),
           radius = r * 0.35f,
@@ -56,7 +93,6 @@ fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
         )
       }
       AppThemeMode.PINK_PURPLE_FLOWER -> {
-        // Botanical 5-petal blossoms in top-right corner
         val centers = listOf(Offset(w * 0.85f, h * 0.35f), Offset(w * 0.72f, h * 0.72f))
         centers.forEachIndexed { idx, c ->
           val petalR = (minOf(w, h) * if (idx == 0) 0.18f else 0.12f)
@@ -77,7 +113,6 @@ fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
         }
       }
       AppThemeMode.RAINY_FROG -> {
-        // Cozy diagonal raindrops + lily pad + cute frog eyes
         for (i in 0..7) {
           val rx = w * (0.55f + i * 0.06f)
           val ry = h * ((i % 3) * 0.25f + 0.12f)
@@ -86,6 +121,7 @@ fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
             start = Offset(rx, ry),
             end = Offset(rx - 10f, ry + 26f),
             strokeWidth = 3f,
+            cap = StrokeCap.Round,
           )
         }
         val padCenter = Offset(w * 0.84f, h * 0.68f)
@@ -111,21 +147,50 @@ fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
       }
       AppThemeMode.LIGHT,
       AppThemeMode.DARK -> {
-        // Subtle geometric corner rings
-        val c = Offset(w * 0.9f, h * 0.25f)
+        // Subtle frosted donut ring + retro candy-counter stripes in the corner
+        val donutCenter = Offset(w * 0.88f, h * 0.26f)
+        val outerR = minOf(w, h) * 0.28f
         drawCircle(
-          color = primary.copy(alpha = 0.12f),
-          radius = minOf(w, h) * 0.35f,
-          center = c,
-          style = Stroke(width = 2f),
+          color = primary.copy(alpha = 0.14f),
+          radius = outerR,
+          center = donutCenter,
+          style = Stroke(width = outerR * 0.42f),
         )
         drawCircle(
-          color = secondary.copy(alpha = 0.1f),
-          radius = minOf(w, h) * 0.22f,
-          center = c,
-          style = Stroke(width = 2f),
+          color = secondary.copy(alpha = 0.12f),
+          radius = outerR * 1.32f,
+          center = donutCenter,
+          style = Stroke(width = 2.5f),
         )
       }
+    }
+  }
+}
+
+private fun DrawScope.drawSubtleSprinkles(
+  w: Float,
+  h: Float,
+  c1: Color,
+  c2: Color,
+  c3: Color,
+) {
+  val specs =
+    listOf(
+      Triple(Offset(w * 0.68f, h * 0.18f), 28f, c1),
+      Triple(Offset(w * 0.80f, h * 0.14f), -35f, c2),
+      Triple(Offset(w * 0.92f, h * 0.44f), 50f, c3),
+      Triple(Offset(w * 0.76f, h * 0.80f), -22f, c1),
+      Triple(Offset(w * 0.62f, h * 0.54f), 15f, c2),
+      Triple(Offset(w * 0.88f, h * 0.74f), -48f, c3),
+    )
+  specs.forEach { (pos, angle, col) ->
+    rotate(degrees = angle, pivot = pos) {
+      drawRoundRect(
+        color = col.copy(alpha = 0.22f),
+        topLeft = Offset(pos.x - 10f, pos.y - 3.5f),
+        size = Size(20f, 7f),
+        cornerRadius = CornerRadius(4f, 4f),
+      )
     }
   }
 }

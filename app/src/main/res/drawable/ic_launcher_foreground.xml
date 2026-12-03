@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_padvault_fg_1796310828051"
+        android:drawable="@drawable/ic_sweetbytes_fg"
         android:gravity="center" />
 </layer-list>

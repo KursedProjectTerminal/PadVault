@@ -23,6 +23,7 @@ import com.example.model.AdsFilter
 import com.example.model.AppThemeMode
 import com.example.model.ContentRating
 import com.example.model.ContentRatingFilter
+import com.example.model.ControllerFilter
 import com.example.model.ControllerSupport
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
@@ -31,14 +32,20 @@ import com.example.model.GameGenre
 import com.example.model.GameReview
 import com.example.model.IapFilter
 import com.example.model.LocalGame
+import com.example.model.MinRatingFilter
 import com.example.model.OrientationFilter
 import com.example.model.PictureFilter
 import com.example.model.PixelArtFilter
+import com.example.model.PlayStoreFilter
+import com.example.model.PriceFilter
 import com.example.model.ScreenOrientationMode
 import com.example.model.SortOption
 import com.example.model.SourcePlatform
+import com.example.model.SpecIntensityFilter
+import com.example.model.StorageSizeFilter
 import com.example.network.MultiSourceDiscoveryClient
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,11 +53,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 enum class StoreTab(val label: String) {
   STORE("Store"),
+  RANDOM("Sweet Spin"),
   SPECS("Specs Lab"),
-  VAULT("My Vault"),
+  VAULT("My Stash"),
 }
 
 data class RecommendationMatch(
@@ -67,6 +76,11 @@ data class StoreFilterState(
   val freeOnly: Boolean = false,
   val hideRegionLocked: Boolean = false,
   val notOnGooglePlayOnly: Boolean = false,
+  val playStoreFilter: PlayStoreFilter = PlayStoreFilter.ALL,
+  val controllerFilter: ControllerFilter = ControllerFilter.ALL,
+  val priceFilter: PriceFilter = PriceFilter.ALL,
+  val minRatingFilter: MinRatingFilter = MinRatingFilter.ALL,
+  val storageFilter: StorageSizeFilter = StorageSizeFilter.ALL,
   val pictureFilter: PictureFilter = PictureFilter.ALL,
   val dimensionFilter: DimensionFilter = DimensionFilter.ALL,
   val orientationFilter: OrientationFilter = OrientationFilter.ALL,
@@ -75,6 +89,7 @@ data class StoreFilterState(
   val gachaFilter: GachaFilter = GachaFilter.ALL,
   val iapFilter: IapFilter = IapFilter.ALL,
   val adsFilter: AdsFilter = AdsFilter.ALL,
+  val specIntensityFilter: SpecIntensityFilter = SpecIntensityFilter.ALL,
   val selectedSource: SourcePlatform? = null,
   val selectedGenre: GameGenre? = null,
   val sortOption: SortOption = SortOption.PRIORITY,
@@ -88,6 +103,11 @@ data class StoreFilterState(
         freeOnly ||
         hideRegionLocked ||
         notOnGooglePlayOnly ||
+        playStoreFilter != PlayStoreFilter.ALL ||
+        controllerFilter != ControllerFilter.ALL ||
+        priceFilter != PriceFilter.ALL ||
+        minRatingFilter != MinRatingFilter.ALL ||
+        storageFilter != StorageSizeFilter.ALL ||
         pictureFilter != PictureFilter.ALL ||
         dimensionFilter != DimensionFilter.ALL ||
         orientationFilter != OrientationFilter.ALL ||
@@ -96,6 +116,7 @@ data class StoreFilterState(
         gachaFilter != GachaFilter.ALL ||
         iapFilter != IapFilter.ALL ||
         adsFilter != AdsFilter.ALL ||
+        specIntensityFilter != SpecIntensityFilter.ALL ||
         selectedSource != null ||
         selectedGenre != null ||
         sortOption != SortOption.PRIORITY
@@ -112,6 +133,9 @@ sealed interface LiveDiscoveryState {
 data class PadVaultUiState(
   val selectedTab: StoreTab = StoreTab.STORE,
   val selectedGameId: String? = null,
+  val currentRandomGame: LocalGame? = null,
+  val randomRespectsFilters: Boolean = false,
+  val isPullRefreshing: Boolean = false,
   val filters: StoreFilterState = StoreFilterState(),
   val allGames: List<LocalGame> = emptyList(),
   val filteredGames: List<LocalGame> = emptyList(),
@@ -121,6 +145,7 @@ data class PadVaultUiState(
   val deviceProfile: DeviceHardwareProfile? = null,
   val personalization: PersonalizationSettings = PersonalizationSettings(),
   val liveDiscoveryState: LiveDiscoveryState = LiveDiscoveryState.Loading(),
+  val discoveryPage: Int = 1,
   val downloadDestination: DownloadDestination = DownloadDestination(),
   val downloadProgress: DownloadProgressState = DownloadProgressState.Idle,
   val voiceRecorderState: VoiceRecorderState = VoiceRecorderState(),
@@ -148,6 +173,9 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
 
   private val _selectedTab = MutableStateFlow(StoreTab.STORE)
   private val _selectedGameId = MutableStateFlow<String?>(null)
+  private val _currentRandomGameId = MutableStateFlow<String?>(null)
+  private val _randomRespectsFilters = MutableStateFlow(false)
+  private val _isPullRefreshing = MutableStateFlow(false)
   private val _filters = MutableStateFlow(StoreFilterState())
   private val _deviceProfile =
     MutableStateFlow(DeviceHardwareChecker.inspectDevice(application))
@@ -157,6 +185,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   private val _downloadProgress =
     MutableStateFlow<DownloadProgressState>(DownloadProgressState.Idle)
   private val _playImportFeedback = MutableStateFlow<String?>(null)
+  private val _discoveryPage = MutableStateFlow(1)
 
   private var discoveryJob: Job? = null
 
@@ -195,13 +224,16 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       _downloadProgress,
       voiceReviewManager.state,
       _playImportFeedback,
+      _currentRandomGameId,
+      _randomRespectsFilters,
+      _isPullRefreshing,
     ) { values ->
       @Suppress("UNCHECKED_CAST")
       val tab = values[0] as StoreTab
       val gameId = values[1] as String?
       val filters = values[2] as StoreFilterState
       @Suppress("UNCHECKED_CAST")
-      val allGames = values[3] as List<LocalGame>
+      val allGames = (values[3] as List<LocalGame>).filter { it.hasAndroidVersion }
       @Suppress("UNCHECKED_CAST")
       val userStates = values[4] as Map<String, GameUserState>
       @Suppress("UNCHECKED_CAST")
@@ -213,6 +245,9 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       val dlProgress = values[10] as DownloadProgressState
       val voiceState = values[11] as VoiceRecorderState
       val importFeedback = values[12] as String?
+      val randomGameId = values[13] as String?
+      val randomRespectsFilters = values[14] as Boolean
+      val isPullRefreshing = values[15] as Boolean
 
       val filtered =
         applyFiltersAndSort(
@@ -232,9 +267,20 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
           emptyList()
         }
 
+      val randomPool =
+        if (randomRespectsFilters) filtered
+        else eligibleForRecs
+      val resolvedRandomGame =
+        randomGameId?.let { id -> randomPool.firstOrNull { it.id == id } }
+          ?: randomPool.firstOrNull { it.isSmallDev }
+          ?: randomPool.firstOrNull()
+
       PadVaultUiState(
         selectedTab = tab,
         selectedGameId = gameId,
+        currentRandomGame = resolvedRandomGame,
+        randomRespectsFilters = randomRespectsFilters,
+        isPullRefreshing = isPullRefreshing,
         filters = filters,
         allGames = allGames,
         filteredGames = filtered,
@@ -244,6 +290,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         deviceProfile = deviceProfile,
         personalization = personalization,
         liveDiscoveryState = liveState,
+        discoveryPage = _discoveryPage.value,
         downloadDestination = downloadDest,
         downloadProgress = dlProgress,
         voiceRecorderState = voiceState,
@@ -258,73 +305,141 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   fun syncLiveGames(
     queryOverride: String? = null,
     includeCloudOverride: Boolean? = null,
+    pageOverride: Int = 1,
     clearBeforeScan: Boolean = false,
   ) {
     discoveryJob?.cancel()
+    _discoveryPage.value = pageOverride
     discoveryJob =
       viewModelScope.launch {
-        val currentPrefs = PersonalizationPreferences.observe(getApplication()).first()
-        val includeCloud = includeCloudOverride ?: currentPrefs.includeCloudGames
-        val query = (queryOverride ?: _filters.value.searchQuery).trim()
+        try {
+          val currentPrefs = PersonalizationPreferences.observe(getApplication()).first()
+          val includeCloud = includeCloudOverride ?: currentPrefs.includeCloudGames
+          val query = (queryOverride ?: _filters.value.searchQuery).trim()
 
-        if (clearBeforeScan) {
-          _discoveredGames.value = emptyList()
-        }
-
-        val completedSources = mutableListOf<String>()
-        _liveDiscoveryState.value =
-          LiveDiscoveryState.Loading(
-            discoveredSoFar = _discoveredGames.value.size,
-            sourcesCompleted = emptyList(),
-          )
-
-        val result =
-          MultiSourceDiscoveryClient.discoverAcrossAllSources(
-            searchQuery = query,
-            includeCloudGames = includeCloud,
-          ) { sourceName, batch ->
-            val merged = (_discoveredGames.value + batch).distinctBy { it.id }
-            _discoveredGames.value = merged
-            synchronized(completedSources) {
-              if (sourceName !in completedSources) completedSources.add(sourceName)
-              _liveDiscoveryState.value =
-                LiveDiscoveryState.Loading(
-                  discoveredSoFar = merged.size,
-                  sourcesCompleted = completedSources.toList(),
-                )
-            }
+          if (clearBeforeScan) {
+            _discoveredGames.value = emptyList()
           }
 
-        result.fold(
-          onSuccess = {
-            val total = _discoveredGames.value.size
-            if (total == 0) {
-              _liveDiscoveryState.value =
-                LiveDiscoveryState.Error("No live results returned. Check internet connection and tap Refresh.")
-            } else {
-              _liveDiscoveryState.value =
-                LiveDiscoveryState.Ready(
-                  syncedCount = total,
-                  sourceNames = completedSources.toList(),
-                )
+          val completedSources = mutableListOf<String>()
+          _liveDiscoveryState.value =
+            LiveDiscoveryState.Loading(
+              discoveredSoFar = _discoveredGames.value.size,
+              sourcesCompleted = emptyList(),
+            )
+
+          val result =
+            MultiSourceDiscoveryClient.discoverAcrossAllSources(
+              searchQuery = query,
+              includeCloudGames = includeCloud,
+              page = pageOverride,
+            ) { sourceName, batch ->
+              val mergedMap = LinkedHashMap<String, LocalGame>()
+              for (g in _discoveredGames.value) {
+                if (g.hasAndroidVersion) mergedMap[g.id] = g
+              }
+              for (g in batch) {
+                if (!g.hasAndroidVersion) continue
+                val existing = mergedMap[g.id]
+                if (existing == null ||
+                  g.creatorImageUrls.size > existing.creatorImageUrls.size ||
+                  g.aggregatedReviews.size > existing.aggregatedReviews.size ||
+                  g.description.length > existing.description.length + 20
+                ) {
+                  mergedMap[g.id] = g
+                }
+              }
+              val merged = mergedMap.values.toList()
+              _discoveredGames.value = merged
+              if (_currentRandomGameId.value == null && merged.isNotEmpty()) {
+                val eligible = if (includeCloud) merged else merged.filter { !it.isCloudGame }
+                _currentRandomGameId.value = pickRandomGameWithSmallDevPreference(eligible)?.id
+              }
+              synchronized(completedSources) {
+                if (sourceName !in completedSources) completedSources.add(sourceName)
+                _liveDiscoveryState.value =
+                  LiveDiscoveryState.Loading(
+                    discoveredSoFar = merged.size,
+                    sourcesCompleted = completedSources.toList(),
+                  )
+              }
             }
-          },
-          onFailure = { err ->
-            if (_discoveredGames.value.isNotEmpty()) {
-              _liveDiscoveryState.value =
-                LiveDiscoveryState.Ready(
-                  syncedCount = _discoveredGames.value.size,
-                  sourceNames = completedSources.toList(),
-                )
-            } else {
-              _liveDiscoveryState.value =
-                LiveDiscoveryState.Error(
-                  err.localizedMessage ?: "Unable to reach game discovery sources.",
-                )
-            }
-          },
-        )
+
+          result.fold(
+            onSuccess = {
+              val total = _discoveredGames.value.size
+              if (total == 0) {
+                _liveDiscoveryState.value =
+                  LiveDiscoveryState.Error("No live results returned. Check internet connection and tap Refresh.")
+              } else {
+                _liveDiscoveryState.value =
+                  LiveDiscoveryState.Ready(
+                    syncedCount = total,
+                    sourceNames = completedSources.toList(),
+                  )
+              }
+            },
+            onFailure = { err ->
+              if (_discoveredGames.value.isNotEmpty()) {
+                _liveDiscoveryState.value =
+                  LiveDiscoveryState.Ready(
+                    syncedCount = _discoveredGames.value.size,
+                    sourceNames = completedSources.toList(),
+                  )
+              } else {
+                _liveDiscoveryState.value =
+                  LiveDiscoveryState.Error(
+                    err.localizedMessage ?: "Unable to reach game discovery sources.",
+                  )
+              }
+            },
+          )
+        } finally {
+          _isPullRefreshing.value = false
+        }
       }
+  }
+
+  fun pullToRefreshStore() {
+    _isPullRefreshing.value = true
+    syncLiveGames(pageOverride = 1, clearBeforeScan = false)
+  }
+
+  fun setRandomRespectsFilters(enabled: Boolean) {
+    _randomRespectsFilters.value = enabled
+    rerollRandomGame()
+  }
+
+  fun rerollRandomGame() {
+    val state = uiState.value
+    val pool =
+      if (_randomRespectsFilters.value) state.filteredGames
+      else if (state.personalization.includeCloudGames) state.allGames
+      else state.allGames.filter { !it.isCloudGame }
+    val picked =
+      pickRandomGameWithSmallDevPreference(
+        games = pool,
+        excludeId = state.currentRandomGame?.id ?: _currentRandomGameId.value,
+      )
+    _currentRandomGameId.value = picked?.id
+  }
+
+  fun pullToRefreshRandom() {
+    _isPullRefreshing.value = true
+    rerollRandomGame()
+    if (_discoveredGames.value.isEmpty()) {
+      syncLiveGames(pageOverride = 1, clearBeforeScan = false)
+    } else {
+      viewModelScope.launch {
+        delay(260L)
+        _isPullRefreshing.value = false
+      }
+    }
+  }
+
+  fun loadMoreLiveGames() {
+    val nextPage = _discoveryPage.value + 1
+    syncLiveGames(pageOverride = nextPage, clearBeforeScan = false)
   }
 
   fun refreshHardwareProfile() {
@@ -408,7 +523,12 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun toggleBtControllerOnly() {
-    _filters.value = _filters.value.copy(btControllerOnly = !_filters.value.btControllerOnly)
+    val next = !_filters.value.btControllerOnly
+    _filters.value =
+      _filters.value.copy(
+        btControllerOnly = next,
+        controllerFilter = if (next) ControllerFilter.FULL_BLUETOOTH else ControllerFilter.ALL,
+      )
   }
 
   fun toggleIndieOnly() {
@@ -416,7 +536,12 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun toggleFreeOnly() {
-    _filters.value = _filters.value.copy(freeOnly = !_filters.value.freeOnly)
+    val next = !_filters.value.freeOnly
+    _filters.value =
+      _filters.value.copy(
+        freeOnly = next,
+        priceFilter = if (next) PriceFilter.FREE_ONLY else PriceFilter.ALL,
+      )
   }
 
   fun toggleHideRegionLocked() {
@@ -424,7 +549,44 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun toggleNotOnGooglePlayOnly() {
-    _filters.value = _filters.value.copy(notOnGooglePlayOnly = !_filters.value.notOnGooglePlayOnly)
+    val next = !_filters.value.notOnGooglePlayOnly
+    _filters.value =
+      _filters.value.copy(
+        notOnGooglePlayOnly = next,
+        playStoreFilter = if (next) PlayStoreFilter.NOT_ON_GOOGLE_PLAY else PlayStoreFilter.ALL,
+      )
+  }
+
+  fun selectPlayStoreFilter(filter: PlayStoreFilter) {
+    _filters.value =
+      _filters.value.copy(
+        playStoreFilter = filter,
+        notOnGooglePlayOnly = filter == PlayStoreFilter.NOT_ON_GOOGLE_PLAY,
+      )
+  }
+
+  fun selectControllerFilter(filter: ControllerFilter) {
+    _filters.value =
+      _filters.value.copy(
+        controllerFilter = filter,
+        btControllerOnly = filter == ControllerFilter.FULL_BLUETOOTH,
+      )
+  }
+
+  fun selectPriceFilter(filter: PriceFilter) {
+    _filters.value =
+      _filters.value.copy(
+        priceFilter = filter,
+        freeOnly = filter == PriceFilter.FREE_ONLY,
+      )
+  }
+
+  fun selectMinRatingFilter(filter: MinRatingFilter) {
+    _filters.value = _filters.value.copy(minRatingFilter = filter)
+  }
+
+  fun selectStorageFilter(filter: StorageSizeFilter) {
+    _filters.value = _filters.value.copy(storageFilter = filter)
   }
 
   fun selectPictureFilter(filter: PictureFilter) {
@@ -457,6 +619,10 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
 
   fun selectAdsFilter(filter: AdsFilter) {
     _filters.value = _filters.value.copy(adsFilter = filter)
+  }
+
+  fun selectSpecIntensityFilter(filter: SpecIntensityFilter) {
+    _filters.value = _filters.value.copy(specIntensityFilter = filter)
   }
 
   fun selectSource(source: SourcePlatform?) {
@@ -571,12 +737,62 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
 
   companion object {
 
+    fun pickRandomGameWithSmallDevPreference(
+      games: List<LocalGame>,
+      excludeId: String? = null,
+      random: Random = Random.Default,
+    ): LocalGame? {
+      val androidGames = games.filter { it.hasAndroidVersion }
+      if (androidGames.isEmpty()) return null
+      val candidates =
+        androidGames.filter { it.id != excludeId }.ifEmpty { androidGames }
+
+      val weighted =
+        candidates.map { game ->
+          val weight =
+            when {
+              game.isSmallDev -> {
+                var w = 10
+                if (game.primarySource in setOf(
+                    SourcePlatform.ITCH_IO,
+                    SourcePlatform.PATREON,
+                    SourcePlatform.KO_FI,
+                    SourcePlatform.GITHUB,
+                    SourcePlatform.GITLAB,
+                    SourcePlatform.CODEBERG,
+                    SourcePlatform.FDROID,
+                    SourcePlatform.IZZY_ON_DROID,
+                    SourcePlatform.GAMEJOLT,
+                  )
+                ) {
+                  w += 6
+                }
+                if (game.reviewCount < 250) w += 4
+                if (!game.isOnGooglePlay) w += 3
+                w
+              }
+              game.isIndie -> 2
+              else -> 1
+            }
+          game to weight
+        }
+
+      val totalWeight = weighted.sumOf { it.second }.coerceAtLeast(1)
+      var ticket = random.nextInt(totalWeight)
+      for ((game, weight) in weighted) {
+        ticket -= weight
+        if (ticket < 0) return game
+      }
+      return candidates.last()
+    }
+
     fun computeRecommendations(
       games: List<LocalGame>,
       deviceProfile: DeviceHardwareProfile?,
       personalization: PersonalizationSettings,
     ): List<RecommendationMatch> {
       return games
+        .filter { it.hasAndroidVersion }
         .map { game ->
           scoreGame(game, deviceProfile, personalization)
         }
@@ -652,6 +868,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       val query = filters.searchQuery.trim()
       val filtered =
         source.filter { game ->
+          val matchesAndroid = game.hasAndroidVersion
           val matchesCloud = includeCloudGames || !game.isCloudGame
           val matchesQuery =
             query.isEmpty() ||
@@ -664,12 +881,45 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               game.shortTagline.contains(query, ignoreCase = true)
           val matchesOffline = !filters.offlineOnly || (!game.isCloudGame && game.isOfflinePlayable)
           val matchesBt =
-            !filters.btControllerOnly ||
+            if (filters.btControllerOnly) {
               game.controllerSupport == ControllerSupport.FULL_BLUETOOTH
+            } else {
+              when (filters.controllerFilter) {
+                ControllerFilter.ALL, ControllerFilter.TOUCH_INCLUDED -> true
+                ControllerFilter.FULL_BLUETOOTH ->
+                  game.controllerSupport == ControllerSupport.FULL_BLUETOOTH
+                ControllerFilter.ANY_CONTROLLER ->
+                  game.controllerSupport == ControllerSupport.FULL_BLUETOOTH ||
+                    game.controllerSupport == ControllerSupport.PARTIAL_CONTROLLER
+              }
+            }
           val matchesIndie = !filters.indieOnly || game.isIndie
-          val matchesFree = !filters.freeOnly || game.priceCents == 0
+          val matchesPrice =
+            if (filters.freeOnly) {
+              game.priceCents == 0
+            } else {
+              when (filters.priceFilter) {
+                PriceFilter.ALL -> true
+                PriceFilter.FREE_ONLY -> game.priceCents == 0
+                PriceFilter.UNDER_5 -> game.priceCents <= 499
+                PriceFilter.PAID_ONLY -> game.priceCents > 0
+              }
+            }
           val matchesRegion = !filters.hideRegionLocked || !game.isRegionLocked
-          val matchesNotOnPlay = !filters.notOnGooglePlayOnly || !game.isOnGooglePlay
+          val matchesPlayStore =
+            if (filters.notOnGooglePlayOnly) {
+              !game.isOnGooglePlay
+            } else {
+              when (filters.playStoreFilter) {
+                PlayStoreFilter.ALL -> true
+                PlayStoreFilter.ON_GOOGLE_PLAY -> game.isOnGooglePlay
+                PlayStoreFilter.NOT_ON_GOOGLE_PLAY -> !game.isOnGooglePlay
+              }
+            }
+          val matchesRating = game.rating >= filters.minRatingFilter.minRating
+          val matchesStorage =
+            filters.storageFilter == StorageSizeFilter.ALL ||
+              game.specs.estimatedTotalStorageMb <= filters.storageFilter.maxMb
           val matchesPictures =
             when (filters.pictureFilter) {
               PictureFilter.ALL -> true
@@ -724,6 +974,12 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               AdsFilter.ONLY_ADS -> game.hasAds
               AdsFilter.NO_ADS -> !game.hasAds
             }
+          val matchesSpecIntensity =
+            when (filters.specIntensityFilter) {
+              SpecIntensityFilter.ALL -> true
+              SpecIntensityFilter.ONLY_INTENSE -> game.isSpecIntense
+              SpecIntensityFilter.NONE_INTENSE -> !game.isSpecIntense
+            }
           val matchesSource =
             when (filters.selectedSource) {
               null -> true
@@ -734,14 +990,17 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
             }
           val matchesGenre = filters.selectedGenre == null || game.genre == filters.selectedGenre
 
-          matchesCloud &&
+          matchesAndroid &&
+            matchesCloud &&
             matchesQuery &&
             matchesOffline &&
             matchesBt &&
             matchesIndie &&
-            matchesFree &&
+            matchesPrice &&
             matchesRegion &&
-            matchesNotOnPlay &&
+            matchesPlayStore &&
+            matchesRating &&
+            matchesStorage &&
             matchesPictures &&
             matchesDimension &&
             matchesOrientation &&
@@ -750,6 +1009,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
             matchesGacha &&
             matchesIap &&
             matchesAds &&
+            matchesSpecIntensity &&
             matchesSource &&
             matchesGenre
         }
@@ -765,6 +1025,30 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
           filtered.sortedByDescending { game ->
             scoreGame(game, deviceProfile, personalization).score
           }
+        SortOption.RAM_LOW_HIGH ->
+          filtered.sortedWith(
+            compareBy<LocalGame> { it.specs.minRamGb }
+              .thenBy { it.specs.recRamGb }
+              .thenBy { it.storePriorityTier }
+              .thenByDescending { it.rating }
+          )
+        SortOption.RAM_HIGH_LOW ->
+          filtered.sortedWith(
+            compareByDescending<LocalGame> { it.specs.recRamGb }
+              .thenByDescending { it.specs.minRamGb }
+              .thenBy { it.storePriorityTier }
+              .thenByDescending { it.rating }
+          )
+        SortOption.STORAGE_SMALLEST ->
+          filtered.sortedWith(
+            compareBy<LocalGame> { it.specs.estimatedTotalStorageMb }
+              .thenBy { it.storePriorityTier }
+          )
+        SortOption.STORAGE_LARGEST ->
+          filtered.sortedWith(
+            compareByDescending<LocalGame> { it.specs.estimatedTotalStorageMb }
+              .thenBy { it.storePriorityTier }
+          )
         SortOption.PRICE_LOW_HIGH ->
           filtered.sortedWith(
             compareBy<LocalGame> { it.priceCents }
@@ -776,11 +1060,6 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
             compareByDescending<LocalGame> { it.priceCents }
               .thenBy { it.storePriorityTier }
               .thenByDescending { it.rating }
-          )
-        SortOption.STORAGE_SMALLEST ->
-          filtered.sortedWith(
-            compareBy<LocalGame> { it.specs.estimatedTotalStorageMb }
-              .thenBy { it.storePriorityTier }
           )
         SortOption.TOP_RATED ->
           filtered.sortedWith(
