@@ -1,10 +1,4 @@
 # SweetBytes
-<img width="233" height="495" alt="GIF_20261203_135721_496" src="https://github.com/user-attachments/assets/babfbbf8-0ed8-4e0e-b66a-de9d22bc949b" />
-<img width="1441" height="3072" alt="InShot_20261203_135948704" src="https://github.com/user-attachments/assets/05997e62-4809-4504-9334-7af466d30812" />
-<img width="1439" height="3072" alt="InShot_20261203_135916170" src="https://github.com/user-attachments/assets/a1b1adb6-27a6-4161-98f2-fe9e1995db94" />
-<img width="1460" height="3072" alt="InShot_20261203_135930124" src="https://github.com/user-attachments/assets/cf5a210d-45fe-4d05-a64a-f123eaafaac0" />
-
-
 
 **SweetBytes** is a local-first Android game discovery storefront built in Kotlin and Jetpack Compose with an American-sweets diner & candy-shop aesthetic. It prioritizes **Bluetooth controller-ready games** and **indie developers**, surfaces **local & offline-playable Android releases** before anything else, and checks every title against your **actual phone hardware specs** before you download.
 
@@ -63,7 +57,9 @@ SweetBytes scans live creator pages and Android storefronts directly—with **no
     - **Pixel Bakery** — *Pastry Chef Hamster*
     - **Starlight Campfire** — *Fox Marshmallow Roast*
     - **Sunny Picnic** — *Picnic Blanket Corgi*
+___
 
+select 
 ---
 
 ## Tech Stack & Permissions
@@ -75,17 +71,7 @@ SweetBytes scans live creator pages and Android storefronts directly—with **no
   - `RECORD_AUDIO` — optional runtime permission for recording voice reviews.
 
 ---
-
-## Building the APK
-
-Build the debug APK using Gradle in the project root:
-
-```bash
-gradle :app:assembleDebug
-```
-
-Run unit & Robolectric tests:
-
-```bash
-gradle :app:testDebugUnitTest
-```
+<img width="233" height="495" alt="GIF_20261203_135721_496" src="https://github.com/user-attachments/assets/babfbbf8-0ed8-4e0e-b66a-de9d22bc949b" />
+<img width="233" height="495" alt="InShot_20261203_135948704" src="https://github.com/user-attachments/assets/05997e62-4809-4504-9334-7af466d30812" />
+<img width="233" height="495" alt="InShot_20261203_135916170" src="https://github.com/user-attachments/assets/a1b1adb6-27a6-4161-98f2-fe9e1995db94" />
+<img width="233" height="495" alt="InShot_20261203_135930124" src="https://github.com/user-attachments/assets/cf5a210d-45fe-4d05-a64a-f123eaafaac0" />
