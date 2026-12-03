@@ -1,9 +1,11 @@
 package com.example
 
+import com.example.data.PersonalizationPreferences
 import com.example.data.PersonalizationSettings
 import com.example.hardware.ConnectedController
 import com.example.hardware.DeviceHardwareProfile
 import com.example.model.AdsFilter
+import com.example.model.AppThemeMode
 import com.example.model.ContentRating
 import com.example.model.ContentRatingFilter
 import com.example.model.ControllerFilter
@@ -13,7 +15,9 @@ import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameDimension
 import com.example.model.GameGenre
+import com.example.model.GameLanguage
 import com.example.model.GameSpecs
+import com.example.model.GameStyle
 import com.example.model.IapFilter
 import com.example.model.LocalGame
 import com.example.model.MinRatingFilter
@@ -29,8 +33,11 @@ import com.example.model.SpecIntensityFilter
 import com.example.model.StorageSizeFilter
 import com.example.network.CatalogFeedParsers
 import com.example.network.DiscoveryInference
+import com.example.network.MobileHubParsers
+import com.example.ui.PRICE_RANGE_MAX_DOLLARS
 import com.example.ui.PadVaultViewModel
 import com.example.ui.StoreFilterState
+import com.example.ui.theme.colorSchemeForTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -738,5 +745,405 @@ class StoreCatalogFilterTest {
         random = rng,
       )
     assertEquals(bigPublisher.id, rerolled?.id)
+  }
+
+  @Test
+  fun multiGenreAndStyleFilters_andStyleSearchMatchAccurately() {
+    val cozyRhythm =
+      testFixtures.first { it.id == "t1" }.copy(
+        id = "cozy_rhythm",
+        title = "Lo-Fi Pastry Beat",
+        genre = GameGenre.RHYTHM,
+        styles = setOf(GameStyle.COZY_CHILL, GameStyle.HAND_DRAWN),
+      )
+    val darkSurvival =
+      testFixtures.first { it.id == "t2" }.copy(
+        id = "dark_survival",
+        title = "Hollow Ash Survival",
+        genre = GameGenre.SURVIVAL,
+        isOfflinePlayable = true,
+        styles = setOf(GameStyle.DARK_HORROR, GameStyle.OPEN_WORLD),
+      )
+    val pool = testFixtures + cozyRhythm + darkSurvival
+
+    val multiGenre =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(selectedGenres = setOf(GameGenre.RHYTHM, GameGenre.SURVIVAL)),
+      )
+    assertEquals(setOf("cozy_rhythm", "dark_survival"), multiGenre.map { it.id }.toSet())
+
+    val multiStyle =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(selectedStyles = setOf(GameStyle.COZY_CHILL)),
+      )
+    assertEquals(listOf("cozy_rhythm"), multiStyle.map { it.id })
+
+    val searchByStyle =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(searchQuery = "Dark & Horror"),
+      )
+    assertTrue(searchByStyle.any { it.id == "dark_survival" })
+  }
+
+  @Test
+  fun includeOnlineGamesToggle_controlsOnlineOnlyAndroidGamesSeparatelyFromCloud() {
+    val offlineGame = testFixtures.first { it.id == "t1" }.copy(isOfflinePlayable = true, isCloudGame = false)
+    val onlineOnlyGame =
+      testFixtures.first { it.id == "t2" }.copy(
+        id = "online_taptap_1",
+        isOfflinePlayable = false,
+        isCloudGame = false,
+        primarySource = SourcePlatform.TAPTAP,
+      )
+    val cloudGame =
+      testFixtures.first { it.id == "t3" }.copy(
+        id = "cloud_1",
+        isOfflinePlayable = false,
+        isCloudGame = true,
+      )
+    val pool = listOf(offlineGame, onlineOnlyGame, cloudGame)
+
+    val defaultLocalOnly =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(),
+        includeCloudGames = false,
+        includeOnlineGames = false,
+      )
+    assertEquals(listOf(offlineGame.id), defaultLocalOnly.map { it.id })
+
+    val withOnlineEnabled =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(),
+        includeCloudGames = false,
+        includeOnlineGames = true,
+      )
+    assertEquals(setOf(offlineGame.id, onlineOnlyGame.id), withOnlineEnabled.map { it.id }.toSet())
+
+    val offlineOnlyOverridesOnline =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(offlineOnly = true),
+        includeCloudGames = false,
+        includeOnlineGames = true,
+      )
+    assertEquals(listOf(offlineGame.id), offlineOnlyOverridesOnline.map { it.id })
+  }
+
+  @Test
+  fun mobileHubParsers_parseTapTapMiniReviewUptodownQooAppAndApkPureWithPg13Gate() {
+    val tapTapJson =
+      """
+      {
+        "data": {
+          "list": [
+            {
+              "app": {
+                "id": 90210,
+                "title": "Starlight Pixel Drift",
+                "developers": [{"name": "Mocha Indie"}],
+                "description": {"text": "Offline pixel art retro racing game for Android with Bluetooth controller support."},
+                "tags": [{"value": "Racing"}, {"value": "Pixel Art"}, {"value": "Offline"}],
+                "icon": {"url": "https://img.tapimg.com/starlight-icon.png"},
+                "banner": {"url": "https://img.tapimg.com/starlight-banner.jpg"},
+                "stat": {"rating": {"score": 9.2}, "review_count": 140}
+              }
+            },
+            {
+              "app": {
+                "id": 99999,
+                "title": "Blocked 18+ NSFW Title",
+                "description": {"text": "Explicit adult hentai content"},
+                "tags": [{"value": "NSFW"}]
+              }
+            }
+          ]
+        }
+      }
+      """.trimIndent()
+    val tapTapGames = MobileHubParsers.parseTapTapApiJson(tapTapJson)
+    assertEquals(1, tapTapGames.size)
+    assertEquals(SourcePlatform.TAPTAP, tapTapGames.first().primarySource)
+    assertEquals(GameGenre.RACING, tapTapGames.first().genre)
+    assertTrue(tapTapGames.first().effectiveStyles.contains(GameStyle.PIXEL_ART))
+    assertTrue(tapTapGames.first().isOfflinePlayable)
+    assertTrue(tapTapGames.first().hasPictures)
+
+    val tapTapHtml =
+      """
+      <div class="tap-app-item">
+        <a href="/app/54321" title="Mecha Arena Online">
+          <img src="https://img.tapimg.com/mecha.jpg" />
+          <h3>Mecha Arena Online</h3>
+          <span>PvP online shooter 3D anime</span>
+        </a>
+      </div>
+      """.trimIndent()
+    val tapTapHtmlGames = MobileHubParsers.parseTapTapHtml(tapTapHtml)
+    assertEquals(1, tapTapHtmlGames.size)
+    assertEquals(SourcePlatform.TAPTAP, tapTapHtmlGames.first().primarySource)
+    assertEquals(GameGenre.SHOOTER, tapTapHtmlGames.first().genre)
+    assertTrue(tapTapHtmlGames.first().isOnlineOnly)
+
+    val miniReviewHtml =
+      """
+      <article class="game-card">
+        <a href="/roguelike/ember-dungeon">
+          <img src="https://minireview.io/images/ember.jpg" />
+          <h3>Ember Dungeon</h3>
+          <p>Offline pixel art roguelike with full controller support</p>
+        </a>
+      </article>
+      """.trimIndent()
+    val miniGames = MobileHubParsers.parseMiniReviewHtml(miniReviewHtml)
+    assertEquals(1, miniGames.size)
+    assertEquals(SourcePlatform.MINIREVIEW, miniGames.first().primarySource)
+    assertEquals(GameGenre.ROGUELIKE, miniGames.first().genre)
+    assertTrue(miniGames.first().isOfflinePlayable)
+
+    val uptodownHtml =
+      """
+      <div class="item">
+        <figure><img src="https://img.utdstc.com/icon/card-quest.png" /></figure>
+        <div class="name"><a href="https://card-quest.en.uptodown.com/android">Card Quest Deckbuilder</a></div>
+        <div class="description">Offline indie deckbuilder card game with hand-drawn art.</div>
+      </div>
+      """.trimIndent()
+    val uptodownGames = MobileHubParsers.parseUptodownHtml(uptodownHtml, categoryHint = "indie")
+    assertEquals(1, uptodownGames.size)
+    assertEquals(SourcePlatform.UPTODOWN, uptodownGames.first().primarySource)
+    assertEquals(GameGenre.CARD_DECKBUILDER, uptodownGames.first().genre)
+    assertTrue(uptodownGames.first().effectiveStyles.contains(GameStyle.HAND_DRAWN))
+
+    val qooAppHtml =
+      """
+      <li class="game-item">
+        <a href="/en/app/77889" title="Azure Rhythm Live">
+          <img src="https://assets.qoo-app.com/azure.jpg" />
+          <h4>Azure Rhythm Live</h4>
+          <p>Anime rhythm music online game</p>
+        </a>
+      </li>
+      """.trimIndent()
+    val qooGames = MobileHubParsers.parseQooAppHtml(qooAppHtml)
+    assertEquals(1, qooGames.size)
+    assertEquals(SourcePlatform.QOOAPP, qooGames.first().primarySource)
+    assertEquals(GameGenre.RHYTHM, qooGames.first().genre)
+    assertTrue(qooGames.first().effectiveStyles.contains(GameStyle.ANIME_CEL))
+
+    val apkPureHtml =
+      """
+      <li class="grid-col">
+        <a class="apk-item" href="/cozy-farm/com.indie.cozyfarm" data-dt-app="com.indie.cozyfarm" title="Cozy Farm Valley">
+          <img data-original="https://image.winudf.com/cozyfarm.png" />
+          <div class="p1">Cozy Farm Valley</div>
+          <span>Relaxing cozy simulation farming game</span>
+        </a>
+      </li>
+      """.trimIndent()
+    val apkPureGames = MobileHubParsers.parseApkPureHtml(apkPureHtml, categoryHint = "indie")
+    assertEquals(1, apkPureGames.size)
+    assertEquals(SourcePlatform.APKPURE, apkPureGames.first().primarySource)
+    assertEquals(GameGenre.SIMULATION, apkPureGames.first().genre)
+    assertTrue(apkPureGames.first().effectiveStyles.contains(GameStyle.COZY_CHILL))
+  }
+
+  @Test
+  fun priceRangeSidebarFiltersMinMaxAndUnboundedMax() {
+    val pricedGames =
+      listOf(
+        testFixtures[0].copy(id = "free_game", priceCents = 0),
+        testFixtures[1].copy(id = "five_dollar", priceCents = 499),
+        testFixtures[2].copy(id = "twelve_dollar", priceCents = 1199),
+        testFixtures[3].copy(id = "premium_game", priceCents = 3999),
+      )
+
+    // $0 - $0 keeps only free games
+    val freeOnly =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pricedGames,
+        filters = StoreFilterState(minPriceDollars = 0, maxPriceDollars = 0),
+      )
+    assertEquals(listOf("free_game"), freeOnly.map { it.id })
+
+    // $2 - $10 keeps only $4.99
+    val midRange =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pricedGames,
+        filters = StoreFilterState(minPriceDollars = 2, maxPriceDollars = 10),
+      )
+    assertEquals(listOf("five_dollar"), midRange.map { it.id })
+
+    // $10 - $30+ (unbounded max) keeps $11.99 and $39.99
+    val tenAndUp =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pricedGames,
+        filters = StoreFilterState(minPriceDollars = 10, maxPriceDollars = PRICE_RANGE_MAX_DOLLARS),
+      )
+    assertEquals(setOf("twelve_dollar", "premium_game"), tenAndUp.map { it.id }.toSet())
+  }
+
+  @Test
+  fun languageInferenceAndMultiSelectLanguageFilterWork() {
+    val jpLangs = DiscoveryInference.inferLanguages("日本語対応 アクション RPG Android", "Japan", SourcePlatform.QOOAPP)
+    assertTrue(jpLangs.contains(GameLanguage.JAPANESE))
+
+    val esLangs = DiscoveryInference.inferLanguages("Juego indie en Español con mando Bluetooth", "Spain", SourcePlatform.ITCH_IO)
+    assertTrue(esLangs.contains(GameLanguage.SPANISH))
+
+    val koArHiUk =
+      DiscoveryInference.inferLanguages(
+        "한국어 العربية हिन्दी Українська multilingual Android indie",
+        "Global",
+        SourcePlatform.EPIC_GAMES,
+      )
+    assertTrue(koArHiUk.contains(GameLanguage.KOREAN))
+    assertTrue(koArHiUk.contains(GameLanguage.ARABIC))
+    assertTrue(koArHiUk.contains(GameLanguage.HINDI))
+    assertTrue(koArHiUk.contains(GameLanguage.UKRAINIAN))
+    assertTrue(koArHiUk.contains(GameLanguage.ENGLISH))
+
+    val multiLangCatalog =
+      listOf(
+        testFixtures[0].copy(
+          id = "en_only",
+          supportedLanguages = setOf(GameLanguage.ENGLISH),
+        ),
+        testFixtures[1].copy(
+          id = "jp_en",
+          supportedLanguages = setOf(GameLanguage.ENGLISH, GameLanguage.JAPANESE),
+        ),
+        testFixtures[2].copy(
+          id = "es_fr",
+          supportedLanguages = setOf(GameLanguage.SPANISH, GameLanguage.FRENCH),
+        ),
+      )
+
+    val jpFiltered =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = multiLangCatalog,
+        filters = StoreFilterState(selectedLanguages = setOf(GameLanguage.JAPANESE)),
+      )
+    assertEquals(listOf("jp_en"), jpFiltered.map { it.id })
+
+    val searchByNativeLabel =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = multiLangCatalog,
+        filters = StoreFilterState(searchQuery = "Español"),
+      )
+    assertEquals(listOf("es_fr"), searchByNativeLabel.map { it.id })
+  }
+
+  @Test
+  fun epicGamesAndroidParsersEnforceAndroidAndPg13AndExtractMetadata() {
+    val epicJson =
+      """
+      {
+        "data": {
+          "Catalog": {
+            "searchStore": {
+              "elements": [
+                {
+                  "id": "epic-001",
+                  "title": "Dungeon Tea Quest",
+                  "description": "Offline cozy pixel art roguelike with Bluetooth controller support for Android.",
+                  "productSlug": "dungeon-tea-quest",
+                  "seller": { "name": "Teacup Indie Studio" },
+                  "platforms": ["Android"],
+                  "categories": [{ "path": "games/mobile" }],
+                  "tags": [{ "name": "Indie" }, { "name": "Android" }],
+                  "keyImages": [{ "type": "Thumbnail", "url": "https://cdn1.epicgames.com/tea-quest.jpg" }],
+                  "price": { "totalPrice": { "originalPrice": 599, "discountPrice": 399 } }
+                },
+                {
+                  "id": "epic-pc-only",
+                  "title": "Desktop Only Simulator",
+                  "description": "Windows PC exclusive.",
+                  "productSlug": "desktop-only",
+                  "platforms": ["Windows"],
+                  "categories": [{ "path": "games" }]
+                },
+                {
+                  "id": "epic-nsfw",
+                  "title": "Adult Hentai 18+ Android",
+                  "description": "Explicit adult content for Android",
+                  "productSlug": "adult-nsfw",
+                  "platforms": ["Android"]
+                }
+              ]
+            }
+          }
+        }
+      }
+      """.trimIndent()
+
+    val epicGames = MobileHubParsers.parseEpicGamesAndroidJson(epicJson, requireExplicitAndroid = true)
+    assertEquals(1, epicGames.size)
+    val game = epicGames.first()
+    assertEquals(SourcePlatform.EPIC_GAMES, game.primarySource)
+    assertEquals(CreatorPaymentMethod.EPIC_GAMES_STORE, game.paymentMethod)
+    assertEquals(399, game.priceCents)
+    assertTrue(game.hasAndroidVersion)
+    assertTrue(game.isIndie)
+    assertEquals(GameGenre.ROGUELIKE, game.genre)
+    assertTrue(game.supportedLanguages.contains(GameLanguage.ENGLISH))
+
+    val epicHtml =
+      """
+      <article data-testid="offer-card">
+        <a href="/en-US/p/starlight-racer-mobile">
+          <img src="https://cdn1.epicgames.com/starlight-racer.png" />
+          <h3>Starlight Racer Mobile</h3>
+          <span>Arcade racing game for Android • $4.99</span>
+        </a>
+      </article>
+      """.trimIndent()
+    val htmlGames = MobileHubParsers.parseEpicGamesAndroidHtml(epicHtml)
+    assertEquals(1, htmlGames.size)
+    assertEquals(SourcePlatform.EPIC_GAMES, htmlGames.first().primarySource)
+    assertEquals(GameGenre.RACING, htmlGames.first().genre)
+    assertEquals(499, htmlGames.first().priceCents)
+  }
+
+  @Test
+  fun googlePayAndPlayOrderHistoryParserExtractsGenresAndOrderCount() {
+    val sampleGooglePayJson =
+      """
+      [
+        {
+          "orderId": "GPA.3311-2200-4455-10001",
+          "totalPrice": "$6.99",
+          "paymentMethod": "Google Pay Visa",
+          "title": "Dead Cells: Indie Roguelike Metroidvania"
+        },
+        {
+          "orderId": "GPA.3311-2200-4455-10002",
+          "totalPrice": "$4.99",
+          "paymentMethod": "Google Play Balance",
+          "title": "Stardew Valley Cozy Farming Simulation"
+        }
+      ]
+      """.trimIndent()
+
+    val (genres, summary) = PersonalizationPreferences.parseGooglePlayAndPayExportText(sampleGooglePayJson)
+    assertTrue(genres.contains(GameGenre.ROGUELIKE))
+    assertTrue(genres.contains(GameGenre.METROIDVANIA))
+    assertTrue(genres.contains(GameGenre.SIMULATION))
+    assertTrue(summary.contains("Google Pay / Play Orders"))
+  }
+
+  @Test
+  fun allNineThemesHaveNonAiHandCodedPixelSpriteCreditsAndValidColorSchemes() {
+    assertEquals(9, AppThemeMode.entries.size)
+    AppThemeMode.entries.forEach { mode ->
+      assertTrue("Missing sprite scene title for $mode", mode.spriteSceneTitle.isNotBlank())
+      assertTrue("Missing sprite creator name for $mode", mode.spriteCreatorName.isNotBlank())
+      assertTrue("Sprite license must certify Non-AI for $mode", mode.spriteLicense.contains("Non-AI"))
+      assertNotNull(colorSchemeForTheme(mode))
+    }
   }
 }

@@ -15,10 +15,55 @@ enum class GameGenre(val label: String) {
   METROIDVANIA("Metroidvania"),
   ROGUELIKE("Roguelike"),
   RACING("Racing"),
-  RPG("Tactics RPG"),
+  RPG("RPG"),
   PLATFORMER("Platformer"),
   PUZZLE("Puzzle"),
   STRATEGY("Strategy"),
+  ADVENTURE("Adventure"),
+  SHOOTER("Shooter"),
+  SIMULATION("Simulation"),
+  SURVIVAL("Survival"),
+  FIGHTING("Fighting"),
+  RHYTHM("Rhythm"),
+  CARD_DECKBUILDER("Card & Deck"),
+}
+
+enum class GameStyle(val label: String) {
+  PIXEL_ART("Pixel Art"),
+  RETRO_ARCADE("Retro Arcade"),
+  ANIME_CEL("Anime & Cel"),
+  COZY_CHILL("Cozy & Chill"),
+  HAND_DRAWN("Hand-Drawn"),
+  STYLIZED_3D("Stylized 3D"),
+  REALISTIC("Realistic"),
+  DARK_HORROR("Dark & Horror"),
+  OPEN_WORLD("Open World"),
+  STORY_RICH("Story-Rich"),
+  MULTIPLAYER_COOP("Co-op / PvP"),
+  MINIMALIST("Minimalist"),
+}
+
+enum class GameLanguage(val label: String, val code: String) {
+  ENGLISH("English", "EN"),
+  SPANISH("Español", "ES"),
+  JAPANESE("日本語", "JA"),
+  KOREAN("한국어", "KO"),
+  CHINESE_SIMPLIFIED("中文 (简体)", "ZH-CN"),
+  CHINESE_TRADITIONAL("中文 (繁體)", "ZH-TW"),
+  FRENCH("Français", "FR"),
+  GERMAN("Deutsch", "DE"),
+  PORTUGUESE("Português", "PT"),
+  ITALIAN("Italiano", "IT"),
+  RUSSIAN("Русский", "RU"),
+  ARABIC("العربية", "AR"),
+  HINDI("हिन्दी", "HI"),
+  INDONESIAN("Bahasa Indonesia", "ID"),
+  VIETNAMESE("Tiếng Việt", "VI"),
+  THAI("ไทย", "TH"),
+  TURKISH("Türkçe", "TR"),
+  POLISH("Polski", "PL"),
+  DUTCH("Nederlands", "NL"),
+  UKRAINIAN("Українська", "UK"),
 }
 
 enum class GameDimension(val label: String) {
@@ -80,12 +125,67 @@ enum class AdsFilter(val label: String) {
   NO_ADS("Ad-Free"),
 }
 
-enum class AppThemeMode(val label: String, val subtitle: String) {
-  DARK("Dark Mode", "Fudge Brownie & Cherry Soda"),
-  LIGHT("Light Mode", "Vanilla Cream & Diner Glaze"),
-  DUCK_DETECTIVE("Duck Detective", "Butterscotch & Root Beer Noir"),
-  PINK_PURPLE_FLOWER("Pink & Purple Flower", "Cotton Candy & Berry Taffy"),
-  RAINY_FROG("Rainy Frog", "Mint Chip & Key Lime Pond"),
+enum class AppThemeMode(
+  val label: String,
+  val subtitle: String,
+  val spriteSceneTitle: String,
+  val spriteCreatorName: String,
+  val spriteLicense: String = "Original Hand-Coded Pixel Art (Non-AI • Free / CC0)",
+) {
+  DARK(
+    label = "Dark Mode",
+    subtitle = "Fudge Brownie & Cherry Soda",
+    spriteSceneTitle = "Sprinkle Cat playing along the edges",
+    spriteCreatorName = "SweetBytes Pixel Craft (M. Lin)",
+  ),
+  LIGHT(
+    label = "Light Mode",
+    subtitle = "Vanilla Cream & Diner Glaze",
+    spriteSceneTitle = "Milkshake Bunny hopping with cherries",
+    spriteCreatorName = "SweetBytes Pixel Craft (M. Lin)",
+  ),
+  DUCK_DETECTIVE(
+    label = "Duck Detective",
+    subtitle = "Butterscotch & Root Beer Noir",
+    spriteSceneTitle = "Detective Duck investigating tiny footprints",
+    spriteCreatorName = "SweetBytes Pixel Craft (H. Sato)",
+  ),
+  PINK_PURPLE_FLOWER(
+    label = "Pink & Purple Flower",
+    subtitle = "Cotton Candy & Berry Taffy",
+    spriteSceneTitle = "Petal Bee & Blossom Sprite fluttering by",
+    spriteCreatorName = "SweetBytes Pixel Craft (C. Rivera)",
+  ),
+  RAINY_FROG(
+    label = "Rainy Frog",
+    subtitle = "Mint Chip & Key Lime Pond",
+    spriteSceneTitle = "Leaf-Hat Frog splashing in tiny puddles",
+    spriteCreatorName = "SweetBytes Pixel Craft (H. Sato)",
+  ),
+  COZY_TEA_TIME(
+    label = "Cozy Tea Time",
+    subtitle = "Matcha Shortbread & Honey Tea",
+    spriteSceneTitle = "Teacup Bear & Calico Kitty having tea time",
+    spriteCreatorName = "SweetBytes Pixel Craft (A. Chen)",
+  ),
+  PIXEL_BAKERY(
+    label = "Pixel Bakery",
+    subtitle = "Cinnamon Roll & Strawberry Jam",
+    spriteSceneTitle = "Chef Hamster carrying warm pixel croissants",
+    spriteCreatorName = "SweetBytes Pixel Craft (C. Rivera)",
+  ),
+  STARLIGHT_CAMPFIRE(
+    label = "Starlight Campfire",
+    subtitle = "S'mores & Midnight Cocoa",
+    spriteSceneTitle = "Sleepy Fox & Marshmallow Buddy by the embers",
+    spriteCreatorName = "SweetBytes Pixel Craft (A. Chen)",
+  ),
+  SUNNY_PICNIC(
+    label = "Sunny Picnic",
+    subtitle = "Lemonade & Peach Cobbler",
+    spriteSceneTitle = "Picnic Corgi & Duckling playing with a ball",
+    spriteCreatorName = "SweetBytes Pixel Craft (M. Lin)",
+  ),
 }
 
 enum class SortOption(val label: String) {
@@ -147,6 +247,12 @@ enum class StorageSizeFilter(val label: String, val maxMb: Int) {
 enum class SourcePlatform(val label: String) {
   GITHUB("GitHub"),
   ITCH_IO("Itch.io"),
+  EPIC_GAMES("Epic Games"),
+  TAPTAP("TapTap"),
+  MINIREVIEW("MiniReview"),
+  UPTODOWN("Uptodown"),
+  QOOAPP("QooApp"),
+  APKPURE("APKPure"),
   FDROID("F-Droid"),
   IZZY_ON_DROID("IzzyOnDroid"),
   GOOGLE_PLAY("Google Play"),
@@ -170,6 +276,7 @@ enum class CreatorPaymentMethod(val label: String, val detailLabel: String) {
   ITCH_PAY_WHAT_YOU_WANT("Itch.io Direct", "Itch.io Card / PayPal"),
   KOFI_PAYPAL("Ko-fi / PayPal", "Direct Ko-fi or PayPal Tip"),
   GOOGLE_PLAY_BILLING("Google Play", "Google Play Purchase"),
+  EPIC_GAMES_STORE("Epic Games", "Epic Games Store Android"),
   STEAM_STORE("Steam / Store", "PC & Cloud Storefront"),
   STRIPE_DIRECT("Direct Checkout", "Creator Storefront / Stripe"),
   FREE_OPEN_SOURCE("Free / Open Source", "Free • Open Source / No Cost"),
@@ -236,6 +343,7 @@ data class LocalGame(
   val networkNote: String,
   val priceCents: Int,
   val genre: GameGenre,
+  val styles: Set<GameStyle> = emptySet(),
   val dimension: GameDimension = GameDimension.TWO_D,
   val screenOrientation: ScreenOrientationMode = ScreenOrientationMode.LANDSCAPE,
   val contentRating: ContentRating = ContentRating.EVERYONE,
@@ -265,6 +373,7 @@ data class LocalGame(
   val playStoreUrl: String? = null,
   val downloadAssetUrl: String? = null,
   val downloadFileName: String = "${id.lowercase()}_package.json",
+  val supportedLanguages: Set<GameLanguage> = setOf(GameLanguage.ENGLISH),
   val aggregatedReviews: List<GameReview> = emptyList(),
 ) {
   val remoteImageUrl: String?
@@ -272,6 +381,26 @@ data class LocalGame(
 
   val hasPictures: Boolean
     get() = creatorImageUrls.isNotEmpty()
+
+  val isOnlineOnly: Boolean
+    get() = !isCloudGame && !isOfflinePlayable
+
+  val effectiveLanguages: Set<GameLanguage>
+    get() = supportedLanguages.ifEmpty { setOf(GameLanguage.ENGLISH) }
+
+  val effectiveStyles: Set<GameStyle>
+    get() =
+      buildSet {
+        addAll(styles)
+        if (isPixelArt) add(GameStyle.PIXEL_ART)
+        if (isOnlineOnly) add(GameStyle.MULTIPLAYER_COOP)
+        if (isEmpty()) {
+          add(
+            if (dimension == GameDimension.THREE_D) GameStyle.STYLIZED_3D
+            else GameStyle.RETRO_ARCADE
+          )
+        }
+      }
 
   val isSpecIntense: Boolean
     get() =

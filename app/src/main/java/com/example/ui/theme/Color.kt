@@ -81,3 +81,63 @@ val FrogTertiary = Color(0xFFB2F7CE)         // Key-lime meringue
 val FrogTertiaryContainer = Color(0xFF194537)
 val FrogTextPrimary = Color(0xFFEDFFF6)
 val FrogTextSecondary = Color(0xFFA2C9BC)
+
+// 6. Cozy Tea Time (Matcha Shortbread & Honey Tea — Light Cozy)
+val TeaBg = Color(0xFFF9F4E8)                  // Steamed oat milk
+val TeaSurface = Color(0xFFFFFDF8)             // Porcelain teacup
+val TeaSurfaceVariant = Color(0xFFF0EAD8)      // Shortbread crumb
+val TeaSurfaceHigh = Color(0xFFE4DCC6)         // Warm linen
+val TeaOutline = Color(0xFFD2C7AC)             // Tea biscuit edge
+val TeaPrimary = Color(0xFF4F8A5B)             // Matcha whisk green
+val TeaPrimaryContainer = Color(0xFFDCF2DF)
+val TeaSecondary = Color(0xFFC47A2C)           // Clover honey drizzle
+val TeaSecondaryContainer = Color(0xFFFFECD2)
+val TeaTertiary = Color(0xFFB85A6C)            // Rosehip tea blush
+val TeaTertiaryContainer = Color(0xFFFCE1E6)
+val TeaTextPrimary = Color(0xFF2B241B)         // Steeped oolong ink
+val TeaTextSecondary = Color(0xFF6B5D4D)
+
+// 7. Pixel Bakery (Cinnamon Roll & Strawberry Jam — Warm Dark Cafe)
+val BakeryBg = Color(0xFF1E1410)               // Dark cocoa oven
+val BakerySurface = Color(0xFF2B1D17)          // Brioche crust
+val BakerySurfaceVariant = Color(0xFF39271F)   // Cinnamon swirl
+val BakerySurfaceHigh = Color(0xFF483228)
+val BakeryOutline = Color(0xFF634638)
+val BakeryPrimary = Color(0xFFFF9666)          // Warm apricot glaze
+val BakeryPrimaryContainer = Color(0xFF572B17)
+val BakerySecondary = Color(0xFFFFC95C)        // Butter croissant gold
+val BakerySecondaryContainer = Color(0xFF4D380F)
+val BakeryTertiary = Color(0xFFFF7A9E)         // Strawberry jam
+val BakeryTertiaryContainer = Color(0xFF521E2E)
+val BakeryTextPrimary = Color(0xFFFFF5EB)
+val BakeryTextSecondary = Color(0xFFDEC3B0)
+
+// 8. Starlight Campfire (S'mores & Midnight Cocoa — Cozy Night)
+val CampBg = Color(0xFF0E1324)                 // Midnight starlit sky
+val CampSurface = Color(0xFF171F38)            // Pine tent indigo
+val CampSurfaceVariant = Color(0xFF212C4D)
+val CampSurfaceHigh = Color(0xFF2C3A63)
+val CampOutline = Color(0xFF3F5182)
+val CampPrimary = Color(0xFFFF9E44)            // Campfire ember orange
+val CampPrimaryContainer = Color(0xFF522C0E)
+val CampSecondary = Color(0xFFFFE074)          // Starlight firefly gold
+val CampSecondaryContainer = Color(0xFF473D12)
+val CampTertiary = Color(0xFF7AD6FF)           // Moonlit brook blue
+val CampTertiaryContainer = Color(0xFF133852)
+val CampTextPrimary = Color(0xFFF4F7FF)
+val CampTextSecondary = Color(0xFFB3C1E6)
+
+// 9. Sunny Picnic (Lemonade & Peach Cobbler — Bright Pastel)
+val PicnicBg = Color(0xFFFFFBF0)               // Sunny buttercream
+val PicnicSurface = Color(0xFFFFFFFF)          // Gingham linen
+val PicnicSurfaceVariant = Color(0xFFFFF1D6)   // Lemonade frost
+val PicnicSurfaceHigh = Color(0xFFFFE5BA)
+val PicnicOutline = Color(0xFFEACFA3)
+val PicnicPrimary = Color(0xFFE05A47)          // Picnic strawberry red
+val PicnicPrimaryContainer = Color(0xFFFFDFDA)
+val PicnicSecondary = Color(0xFF3D9970)        // Clover meadow green
+val PicnicSecondaryContainer = Color(0xFFD8F5E5)
+val PicnicTertiary = Color(0xFFD98A1B)         // Peach cobbler amber
+val PicnicTertiaryContainer = Color(0xFFFFECC9)
+val PicnicTextPrimary = Color(0xFF2D1E14)
+val PicnicTextSecondary = Color(0xFF735743)

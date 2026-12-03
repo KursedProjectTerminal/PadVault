@@ -155,6 +155,7 @@ object MultiSourceDiscoveryClient {
   suspend fun discoverAcrossAllSources(
     searchQuery: String = "",
     includeCloudGames: Boolean = false,
+    includeOnlineGames: Boolean = false,
     page: Int = 1,
     onSourceBatch: suspend (sourceName: String, games: List<LocalGame>) -> Unit,
   ): Result<Int> =
@@ -162,15 +163,72 @@ object MultiSourceDiscoveryClient {
       runCatching {
         val totalFound = AtomicInteger(0)
         suspend fun emit(sourceName: String, list: List<LocalGame>) {
-          if (list.isNotEmpty()) {
-            totalFound.addAndGet(list.size)
-            onSourceBatch(sourceName, list)
+          val enriched =
+            list
+              .filter { it.hasAndroidVersion }
+              .map { game ->
+                val text =
+                  "${game.title} ${game.shortTagline} ${game.description} ${game.genre.label} ${game.networkNote}"
+                val nextStyles =
+                  if (game.styles.isNotEmpty()) game.styles
+                  else {
+                    DiscoveryInference.inferStyles(
+                      text = text,
+                      dimension = game.dimension,
+                      isPixelArt = game.isPixelArt,
+                      isOnlineOnly = game.isOnlineOnly,
+                    )
+                  }
+                val nextLanguages =
+                  if (game.supportedLanguages.size > 1) game.supportedLanguages
+                  else {
+                    DiscoveryInference.inferLanguages(
+                      text = text,
+                      originCountry = game.originCountry,
+                      primarySource = game.primarySource,
+                    )
+                  }
+                game.copy(styles = nextStyles, supportedLanguages = nextLanguages)
+              }
+          if (enriched.isNotEmpty()) {
+            totalFound.addAndGet(enriched.size)
+            onSourceBatch(sourceName, enriched)
           }
         }
 
         coroutineScope {
           val jobs =
             mutableListOf(
+              async {
+                runCatching {
+                  fetchEpicGamesAndroid(searchQuery, page) { batch -> emit("Epic Games Android", batch) }
+                }
+              },
+              async {
+                runCatching {
+                  fetchTapTapGames(searchQuery, page, includeOnlineGames) { batch -> emit("TapTap", batch) }
+                }
+              },
+              async {
+                runCatching {
+                  fetchMiniReviewGames(searchQuery, page, includeOnlineGames) { batch -> emit("MiniReview", batch) }
+                }
+              },
+              async {
+                runCatching {
+                  fetchUptodownGames(searchQuery, page) { batch -> emit("Uptodown", batch) }
+                }
+              },
+              async {
+                runCatching {
+                  fetchQooAppGames(searchQuery, page, includeOnlineGames) { batch -> emit("QooApp", batch) }
+                }
+              },
+              async {
+                runCatching {
+                  fetchApkPureGames(searchQuery, page) { batch -> emit("APKPure", batch) }
+                }
+              },
               async {
                 runCatching {
                   fetchItchIoGames(searchQuery, page) { batch -> emit("Itch.io", batch) }
@@ -872,6 +930,11 @@ object MultiSourceDiscoveryClient {
             url.contains("patreon.com") ||
               url.contains("ko-fi.com") ||
               url.contains("itch.io") ||
+              url.contains("taptap.io") ||
+              url.contains("minireview.io") ||
+              url.contains("uptodown.com") ||
+              url.contains("qoo-app.com") ||
+              url.contains("apkpure.com") ||
               url.contains("play.google.com") ||
               url.contains("f-droid.org") ||
               url.contains("apt.izzysoft.de") ||
@@ -890,6 +953,11 @@ object MultiSourceDiscoveryClient {
               val fullText = "${stub.title} ${stub.selfText} ${stub.externalUrl}"
               val explicitAndroidUrl =
                 urlLower.contains("play.google.com") ||
+                  urlLower.contains("taptap.io") ||
+                  urlLower.contains("minireview.io") ||
+                  urlLower.contains("uptodown.com") ||
+                  urlLower.contains("qoo-app.com") ||
+                  urlLower.contains("apkpure.com") ||
                   urlLower.contains("f-droid.org") ||
                   urlLower.contains("apt.izzysoft.de")
               if (
@@ -913,6 +981,11 @@ object MultiSourceDiscoveryClient {
                   urlLower.contains("patreon.com") -> SourcePlatform.PATREON
                   urlLower.contains("ko-fi.com") -> SourcePlatform.KO_FI
                   urlLower.contains("itch.io") -> SourcePlatform.ITCH_IO
+                  urlLower.contains("taptap.io") -> SourcePlatform.TAPTAP
+                  urlLower.contains("minireview.io") -> SourcePlatform.MINIREVIEW
+                  urlLower.contains("uptodown.com") -> SourcePlatform.UPTODOWN
+                  urlLower.contains("qoo-app.com") -> SourcePlatform.QOOAPP
+                  urlLower.contains("apkpure.com") -> SourcePlatform.APKPURE
                   urlLower.contains("play.google.com") -> SourcePlatform.GOOGLE_PLAY
                   urlLower.contains("f-droid.org") -> SourcePlatform.FDROID
                   urlLower.contains("apt.izzysoft.de") -> SourcePlatform.IZZY_ON_DROID
@@ -1048,4 +1121,299 @@ object MultiSourceDiscoveryClient {
         .awaitAll()
         .filterNotNull()
     }
+
+  private suspend fun fetchTapTapGames(
+    searchQuery: String,
+    page: Int,
+    includeOnlineGames: Boolean,
+    onBatch: suspend (List<LocalGame>) -> Unit,
+  ) = coroutineScope {
+    val from = ((page - 1) * 20).coerceAtLeast(0)
+    val xua = URLEncoder.encode("V=1&PN=WebApp&LANG=en_US&VN_CODE=102&LOC=CN&PLT=PC&DS=Android", "UTF-8")
+    val apiUrls =
+      if (searchQuery.isNotBlank()) {
+        val kw = URLEncoder.encode(searchQuery, "UTF-8")
+        listOf(
+          "https://www.taptap.io/webapiv2/search/v2/app?kw=$kw&from=$from&limit=24&X-UA=$xua" to false,
+        )
+      } else {
+        buildList {
+          add("https://www.taptap.io/webapiv2/app-top/v2/hits?type_name=single_player&from=$from&limit=24&X-UA=$xua" to false)
+          add("https://www.taptap.io/webapiv2/app-top/v2/hits?type_name=indie&from=$from&limit=24&X-UA=$xua" to false)
+          add("https://www.taptap.io/webapiv2/app-top/v2/hits?type_name=hot&from=$from&limit=20&X-UA=$xua" to false)
+          if (includeOnlineGames) {
+            add("https://www.taptap.io/webapiv2/app-top/v2/hits?type_name=multiplayer&from=$from&limit=24&X-UA=$xua" to true)
+            add("https://www.taptap.io/webapiv2/app-top/v2/hits?type_name=online&from=$from&limit=20&X-UA=$xua" to true)
+          }
+        }
+      }
+
+    val apiGames =
+      apiUrls
+        .map { (url, defaultOnline) ->
+          async {
+            val text = runCatching { fetchUrlText(url) }.getOrNull() ?: return@async emptyList()
+            if (text.trimStart().startsWith("{")) {
+              MobileHubParsers.parseTapTapApiJson(text, defaultOnline = defaultOnline, limit = 24)
+            } else {
+              MobileHubParsers.parseTapTapHtml(text, defaultOnline = defaultOnline, limit = 24)
+            }
+          }
+        }
+        .awaitAll()
+        .flatten()
+        .distinctBy { it.id }
+
+    if (apiGames.isNotEmpty()) {
+      onBatch(apiGames)
+    }
+
+    // HTML fallback & broader TapTap chart coverage
+    val htmlUrls =
+      if (searchQuery.isNotBlank()) {
+        val kw = URLEncoder.encode(searchQuery, "UTF-8")
+        listOf("https://www.taptap.io/search/$kw" to false)
+      } else {
+        buildList {
+          add("https://www.taptap.io/charts" to false)
+          add("https://www.taptap.io/top/download" to false)
+          if (includeOnlineGames) {
+            add("https://www.taptap.io/tag/Multiplayer" to true)
+          }
+        }
+      }
+    val htmlGames =
+      htmlUrls
+        .map { (url, defaultOnline) ->
+          async {
+            val html = runCatching { fetchUrlText(url) }.getOrNull() ?: return@async emptyList()
+            MobileHubParsers.parseTapTapHtml(html, defaultOnline = defaultOnline, limit = 24)
+          }
+        }
+        .awaitAll()
+        .flatten()
+        .distinctBy { it.id }
+
+    if (htmlGames.isNotEmpty()) {
+      onBatch(htmlGames)
+    }
+  }
+
+  private suspend fun fetchMiniReviewGames(
+    searchQuery: String,
+    page: Int,
+    includeOnlineGames: Boolean,
+    onBatch: suspend (List<LocalGame>) -> Unit,
+  ) = coroutineScope {
+    val urls =
+      if (searchQuery.isNotBlank()) {
+        val q = URLEncoder.encode(searchQuery, "UTF-8")
+        listOf("https://minireview.io/browse?search=$q&page=$page" to false)
+      } else {
+        buildList {
+          add("https://minireview.io/offline-games?page=$page" to false)
+          add("https://minireview.io/top-rated-games?page=$page" to false)
+          add("https://minireview.io/browse?page=$page" to false)
+          if (includeOnlineGames) {
+            add("https://minireview.io/online-games?page=$page" to true)
+            add("https://minireview.io/multiplayer-games?page=$page" to true)
+          }
+        }
+      }
+
+    val games =
+      urls
+        .map { (url, defaultOnline) ->
+          async {
+            val html = runCatching { fetchUrlText(url) }.getOrNull() ?: return@async emptyList()
+            MobileHubParsers.parseMiniReviewHtml(html, defaultOnline = defaultOnline, limit = 25)
+          }
+        }
+        .awaitAll()
+        .flatten()
+        .distinctBy { it.id }
+    if (games.isNotEmpty()) onBatch(games)
+  }
+
+  private suspend fun fetchUptodownGames(
+    searchQuery: String,
+    page: Int,
+    onBatch: suspend (List<LocalGame>) -> Unit,
+  ) = coroutineScope {
+    val urls =
+      if (searchQuery.isNotBlank()) {
+        val q = URLEncoder.encode(searchQuery, "UTF-8")
+        listOf("https://en.uptodown.com/android/search/$q" to searchQuery)
+      } else {
+        val pageSuffix = if (page > 1) "/$page" else ""
+        listOf(
+          "https://en.uptodown.com/android/games$pageSuffix" to "games",
+          "https://en.uptodown.com/android/action$pageSuffix" to "action",
+          "https://en.uptodown.com/android/rpg$pageSuffix" to "rpg",
+          "https://en.uptodown.com/android/adventure$pageSuffix" to "adventure",
+        )
+      }
+
+    val games =
+      urls
+        .map { (url, hint) ->
+          async {
+            val html = runCatching { fetchUrlText(url) }.getOrNull() ?: return@async emptyList()
+            MobileHubParsers.parseUptodownHtml(html, categoryHint = hint, limit = 25)
+          }
+        }
+        .awaitAll()
+        .flatten()
+        .distinctBy { it.id }
+    if (games.isNotEmpty()) onBatch(games)
+  }
+
+  private suspend fun fetchQooAppGames(
+    searchQuery: String,
+    page: Int,
+    includeOnlineGames: Boolean,
+    onBatch: suspend (List<LocalGame>) -> Unit,
+  ) = coroutineScope {
+    val urls =
+      if (searchQuery.isNotBlank()) {
+        val q = URLEncoder.encode(searchQuery, "UTF-8")
+        listOf("https://apps.qoo-app.com/en/search?q=$q&source=1&page=$page")
+      } else {
+        buildList {
+          add("https://apps.qoo-app.com/en/app/list?sort=hot&page=$page")
+          if (includeOnlineGames) {
+            add("https://apps.qoo-app.com/en/app/list?sort=new&page=$page")
+          }
+        }
+      }
+
+    val games =
+      urls
+        .map { url ->
+          async {
+            val html = runCatching { fetchUrlText(url) }.getOrNull() ?: return@async emptyList()
+            MobileHubParsers.parseQooAppHtml(html, limit = 22)
+          }
+        }
+        .awaitAll()
+        .flatten()
+        .distinctBy { it.id }
+    if (games.isNotEmpty()) onBatch(games)
+  }
+
+  private suspend fun fetchApkPureGames(
+    searchQuery: String,
+    page: Int,
+    onBatch: suspend (List<LocalGame>) -> Unit,
+  ) = coroutineScope {
+    val urls =
+      if (searchQuery.isNotBlank()) {
+        val q = URLEncoder.encode(searchQuery, "UTF-8")
+        listOf("https://apkpure.com/search?q=$q" to searchQuery)
+      } else {
+        listOf(
+          "https://apkpure.com/game?page=$page" to "indie",
+          "https://apkpure.com/game_action?page=$page" to "action",
+          "https://apkpure.com/game_role_playing?page=$page" to "rpg",
+        )
+      }
+
+    val games =
+      urls
+        .map { (url, hint) ->
+          async {
+            val html = runCatching { fetchUrlText(url) }.getOrNull() ?: return@async emptyList()
+            MobileHubParsers.parseApkPureHtml(html, categoryHint = hint, limit = 20)
+          }
+        }
+        .awaitAll()
+        .flatten()
+        .distinctBy { it.id }
+    if (games.isNotEmpty()) onBatch(games)
+  }
+
+  private suspend fun fetchEpicGamesAndroid(
+    searchQuery: String,
+    page: Int,
+    onBatch: suspend (List<LocalGame>) -> Unit,
+  ) = coroutineScope {
+    val results = mutableListOf<LocalGame>()
+
+    // 1. Epic Games Store Mobile Android web storefront & browse pages
+    val htmlUrls =
+      if (searchQuery.isNotBlank()) {
+        val q = URLEncoder.encode(searchQuery, "UTF-8")
+        listOf(
+          "https://store.epicgames.com/en-US/browse?q=$q&platform=android&sortBy=relevancy",
+          "https://store.epicgames.com/en-US/mobile/android",
+        )
+      } else {
+        val start = ((page - 1) * 20).coerceAtLeast(0)
+        listOf(
+          "https://store.epicgames.com/en-US/mobile/android",
+          "https://store.epicgames.com/en-US/browse?sortBy=releaseDate&sortDir=DESC&category=Game&platform=android&count=24&start=$start",
+        )
+      }
+
+    val htmlDeferred =
+      htmlUrls.map { url ->
+        async {
+          val html = runCatching { fetchUrlText(url) }.getOrNull() ?: return@async emptyList()
+          MobileHubParsers.parseEpicGamesAndroidHtml(html, limit = 20)
+        }
+      }
+
+    // 2. Epic Games Store freeGamesPromotions & Android mobile feed JSON
+    val jsonDeferred = async {
+      val json =
+        runCatching {
+            fetchUrlText(
+              "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US"
+            )
+          }
+          .getOrNull() ?: return@async emptyList()
+      MobileHubParsers.parseEpicGamesAndroidJson(json, requireExplicitAndroid = true, limit = 15)
+    }
+
+    // 3. GamerPower Android + Epic Games Store Mobile giveaways feed
+    val gamerPowerEpicDeferred = async {
+      val raw =
+        runCatching {
+            fetchUrlText("https://www.gamerpower.com/api/giveaways?platform=android&type=game")
+          }
+          .getOrNull() ?: return@async emptyList()
+      CatalogFeedParsers.parseGamerPowerJson(raw)
+        .filter { g ->
+          g.creatorUrl.contains("epicgames", ignoreCase = true) ||
+            g.description.contains("epic games", ignoreCase = true) ||
+            g.shortTagline.contains("epic", ignoreCase = true)
+        }
+        .map { g ->
+          g.copy(
+            id = "epic_gp_${g.id}",
+            primarySource = SourcePlatform.EPIC_GAMES,
+            paymentMethod =
+              if (g.priceCents == 0) CreatorPaymentMethod.FREE_OPEN_SOURCE
+              else CreatorPaymentMethod.EPIC_GAMES_STORE,
+            paymentSummary = "Free • Epic Games Android",
+            regionNote = "Global • Epic Games Store Android",
+          )
+        }
+    }
+
+    results.addAll(htmlDeferred.awaitAll().flatten())
+    results.addAll(jsonDeferred.await())
+    results.addAll(gamerPowerEpicDeferred.await())
+
+    val filtered =
+      results
+        .distinctBy { it.id }
+        .filter { g ->
+          searchQuery.isBlank() ||
+            g.title.contains(searchQuery, ignoreCase = true) ||
+            g.description.contains(searchQuery, ignoreCase = true) ||
+            g.genre.label.contains(searchQuery, ignoreCase = true)
+        }
+    if (filtered.isNotEmpty()) onBatch(filtered)
+  }
 }

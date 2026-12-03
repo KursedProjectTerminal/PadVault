@@ -11,9 +11,9 @@
    - Live HID/Bluetooth controller detection checks whether an external gamepad (Xbox, DualSense, 8BitDo, Switch Pro, etc.) is paired right now.
    - **Sweet Spin** tab gives you a pull-to-refresh random game spinner weighted in favor of smaller indie and creator-published devs.
 
-2. **Offline & Local-First Android Catalog**
+2. **Offline & Local-First Android Catalog (with Optional Online Games)**
    - Every game shown always has an **Android** release—PC-only and iOS-only titles are filtered out.
-   - Cloud streaming catalogs (GeForce NOW / Browser Cloud) are excluded by default and can be opted into from Settings/Filters.
+   - Online-required Android games and Cloud streaming catalogs (GeForce NOW / Browser Cloud) are both **off by default** and can be independently opted into from the storefront quick filters, All Filters, or Personalization settings.
    - Dedicated **Offline Only** filter and **My Stash** tracker for local packages and estimated on-disk storage.
 
 3. **Actual Phone Specs & Hardware Readiness**
@@ -27,27 +27,36 @@
 
 SweetBytes scans live creator pages and Android storefronts directly—with **no mock games** and **no generated game artwork** (images come strictly from the creators' pages, with a filter for games with or without pictures):
 
-- **Storefronts & Open Hubs:** Google Play, Itch.io, F-Droid, IzzyOnDroid, Game Jolt, Archive.org, GamerPower
+- **Mobile Game & Open Hubs:** Epic Games Store (Android), TapTap, MiniReview, Uptodown, QooApp, APKPure, Google Play, Itch.io, F-Droid, IzzyOnDroid, Game Jolt, Archive.org, GamerPower
 - **Code & Creator Platforms:** GitHub, GitLab, Codeberg, Patreon, Ko-fi, Reddit indie creator hubs
-- **Optional Cloud Streaming:** GeForce NOW & browser cloud catalogs (disabled by default)
+- **Optional Online & Cloud Catalogs:** Online-required Android games (Epic Games Mobile / TapTap / MiniReview / QooApp / Play) and GeForce NOW / browser cloud streaming catalogs (both disabled by default)
 
 ### Creator Support, Reviews & Downloads
-- **Creator Payment Transparency:** Clearly displays each developer's chosen payment/support method (Patreon Tier, GitHub Sponsors, Itch.io Direct, Ko-fi / PayPal, Google Play Billing, Stripe Direct, or Free / Open Source).
+- **Creator Payment Transparency:** Clearly displays each developer's chosen payment/support method (Epic Games Store Android, Patreon Tier, GitHub Sponsors, Itch.io Direct, Ko-fi / PayPal, Google Play Billing, Stripe Direct, or Free / Open Source).
 - **Combined Reviews + Voice Recording:** Aggregates reviews from creator hubs and Google Play, and lets you write text reviews or **record and play back voice reviews** right inside the game detail screen.
 - **Custom Download Destination:** Choose any storage folder on your device via Android's Storage Access Framework (`OpenDocumentTree`) to save packages and manifests where you want.
-- **Google Play Data & Region Filters:** Optionally include imported Google Play Takeout history/genres for personalized **Sweet Picks**, filter out region-locked releases, and toggle Play Store availability (`All`, `On Play Store`, `Not on Play Store`).
+- **Direct Google Play Store & Google Pay Link:** Link directly to your Google Play Store app (`Order History`, `Google Pay & Payment Methods`, `Play Library`, and `Google Takeout`) with zero broad permissions, import Google Pay / Play Order History JSON or CSV files for personalized **Sweet Picks**, filter out region-locked releases, and toggle Play Store availability (`All`, `On Play Store`, `Not on Play Store`).
 
 ---
 
-## Filters & Themes
+## Collapsible Filter Sidebar, Languages & Themes
 
-- **Gameplay & Technical Filters:** Offline Only, Full BT Pad / Partial Pad / Touch, 2D vs. 3D, Screen Orientation (Landscape / Portrait / Both), Pixelated vs. Non-Pixel, Spec-Intense (`All` / `Only` / `None`), Storage Size (`<150 MB`, `<500 MB`), With/Without Creator Pictures, Content Rating (PG-13 & Everyone), Region-Free Only, plus Gacha, IAP, and Ad-Free toggles.
-- **5 American-Sweets-Inspired UI Themes:**
-  - **Dark Mode** — *Fudge Brownie & Cherry Soda*
-  - **Light Mode** — *Vanilla Cream & Diner Glaze*
-  - **Duck Detective** — *Butterscotch & Root Beer Noir*
-  - **Pink & Purple Flower** — *Cotton Candy & Berry Taffy*
-  - **Rainy Frog** — *Mint Chip & Key Lime Pond*
+- **Collapsible Filter Sidebar + Price Range Bar:** Slide-out sidebar on phones (with a subtle left-edge pull handle) and collapsible docked side panel on tablets/wide screens, featuring an interactive **Price Range Bar** (`$0 Free` up to `$30+ Any` with quick price presets), play mode switches, and collapsible technical sections.
+- **20-Language Filter:** Filter Android games across 20 major world languages (English, Spanish, Japanese, Korean, Chinese Simplified/Traditional, French, German, Portuguese, Italian, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Turkish, Polish, Dutch, Ukrainian) with search inside the sidebar and language pills on game cards and detail screens.
+- **Genre & Style Pills + Multi-Select Filters:** Visible **Genre pills** (Action, Metroidvania, Roguelike, Racing, RPG, Platformer, Puzzle, Strategy, Adventure, Shooter, Simulation, Survival, Fighting, Rhythm, Card & Deck) and **Style pills** (Pixel Art, Retro Arcade, Anime & Cel, Cozy & Chill, Hand-Drawn, Stylized 3D, Realistic, Dark & Horror, Open World, Story-Rich, Co-op / PvP, Minimalist) on every game card, Sweet Spin spinner, and detail page.
+- **Gameplay & Technical Filters:** Include Online Games, Include Cloud Games, Offline Only, Full BT Pad / Partial Pad / Touch, 2D vs. 3D, Screen Orientation (Landscape / Portrait / Both), Pixelated vs. Non-Pixel, Spec-Intense (`All` / `Only` / `None`), Storage Size (`<150 MB`, `<500 MB`), With/Without Creator Pictures, Content Rating (PG-13 & Everyone), Region-Free Only, plus Gacha, IAP, and Ad-Free toggles.
+- **9 Themes with Optional Non-AI Animated Pixel Edge Sprites & Creator Credits:**
+  - Every theme features optional, hand-coded pixel-art critters playing, reading, baking, or having tea time around the screen edges (100% non-AI, free/CC0, toggleable on/off).
+  - Visit **My Stash -> Themes & Settings** to browse live animated previews of all 9 themes with each sprite creator credited right beside their theme:
+    - **Dark Mode** — *Midnight Cat Nap*
+    - **Light Mode** — *Sugar Bunny Hop*
+    - **Duck Detective** — *Duck on the Case*
+    - **Pink & Purple Flower** — *Blossom Bee Flutter*
+    - **Rainy Frog** — *Lily Pad Rain Party*
+    - **Cozy Tea Time** — *Bear & Steaming Teapot*
+    - **Pixel Bakery** — *Pastry Chef Hamster*
+    - **Starlight Campfire** — *Fox Marshmallow Roast*
+    - **Sunny Picnic** — *Picnic Blanket Corgi*
 
 ---
 

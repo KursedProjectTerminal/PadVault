@@ -68,12 +68,14 @@ import com.example.hardware.DeviceHardwareProfile
 import com.example.model.LocalGame
 import com.example.ui.LiveDiscoveryState
 import com.example.ui.components.GameCoverArt
+import com.example.ui.components.GenrePill
 import com.example.ui.components.OfflineTag
 import com.example.ui.components.OrientationPill
 import com.example.ui.components.PaymentMethodPill
 import com.example.ui.components.PriorityPill
 import com.example.ui.components.RegionPill
 import com.example.ui.components.SpecBadgeChip
+import com.example.ui.components.StylePill
 import com.example.ui.components.SweetAwningStrip
 import com.example.ui.theme.StatusFail
 import com.example.ui.theme.StatusPass
@@ -423,6 +425,10 @@ fun RandomGameScreen(
                   horizontalArrangement = Arrangement.spacedBy(6.dp),
                   verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                  GenrePill(genre = game.genre)
+                  game.effectiveStyles.take(3).forEach { style ->
+                    StylePill(style = style)
+                  }
                   PaymentMethodPill(paymentSummary = game.paymentSummary)
                   OrientationPill(orientation = game.screenOrientation)
                   RegionPill(regionCode = game.regionCode, isRegionLocked = game.isRegionLocked)

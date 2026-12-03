@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.model.ControllerSupport
+import com.example.model.GameGenre
+import com.example.model.GameStyle
 import com.example.model.LocalGame
 import com.example.model.ScreenOrientationMode
 
@@ -179,17 +184,95 @@ fun OfflineTag(
           modifier = Modifier.size(12.dp),
         )
         Spacer(modifier = Modifier.width(4.dp))
+      } else {
+        Icon(
+          imageVector = Icons.Rounded.Wifi,
+          contentDescription = null,
+          tint = fg,
+          modifier = Modifier.size(12.dp),
+        )
+        Spacer(modifier = Modifier.width(4.dp))
       }
       Text(
         text =
           when {
             isCloudGame -> "Cloud Stream"
             isOfflinePlayable -> "100% Offline"
-            else -> "Online / Local"
+            else -> "Online Game"
           },
         style = MaterialTheme.typography.labelSmall,
         color = fg,
         maxLines = 1,
+      )
+    }
+  }
+}
+
+@Composable
+fun GenrePill(
+  genre: GameGenre,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    modifier = modifier,
+    shape = RoundedCornerShape(10.dp),
+    color = cs.secondaryContainer.copy(alpha = 0.88f),
+    border = BorderStroke(1.dp, cs.secondary.copy(alpha = 0.5f)),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.Category,
+        contentDescription = null,
+        tint = cs.secondary,
+        modifier = Modifier.size(12.dp),
+      )
+      Text(
+        text = genre.label,
+        style = MaterialTheme.typography.labelSmall,
+        color = cs.secondary,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+fun StylePill(
+  style: GameStyle,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    modifier = modifier,
+    shape = RoundedCornerShape(10.dp),
+    color = cs.tertiaryContainer.copy(alpha = 0.84f),
+    border = BorderStroke(1.dp, cs.tertiary.copy(alpha = 0.45f)),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.Style,
+        contentDescription = null,
+        tint = cs.tertiary,
+        modifier = Modifier.size(12.dp),
+      )
+      Text(
+        text = style.label,
+        style = MaterialTheme.typography.labelSmall,
+        color = cs.tertiary,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
     }
   }

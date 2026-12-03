@@ -1,5 +1,7 @@
 package com.example
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -61,6 +63,8 @@ import com.example.model.ControllerFilter
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
+import com.example.model.GameLanguage
+import com.example.model.GameStyle
 import com.example.model.IapFilter
 import com.example.model.LocalGame
 import com.example.model.MinRatingFilter
@@ -78,6 +82,7 @@ import com.example.ui.PadVaultViewModel
 import com.example.ui.StoreTab
 import com.example.ui.components.AllFiltersDialog
 import com.example.ui.components.PersonalizationDialog
+import com.example.ui.components.PixelEdgeSpritesOverlay
 import com.example.ui.components.SweetAwningStrip
 import com.example.ui.components.ThemeStudioDialog
 import com.example.ui.screens.GameDetailScreen
@@ -99,7 +104,10 @@ class MainActivity : ComponentActivity() {
 
       SideEffect {
         val cs = colorSchemeForTheme(themeMode)
-        val isLight = themeMode == AppThemeMode.LIGHT
+        val isLight =
+          themeMode == AppThemeMode.LIGHT ||
+            themeMode == AppThemeMode.COZY_TEA_TIME ||
+            themeMode == AppThemeMode.SUNNY_PICNIC
         enableEdgeToEdge(
           statusBarStyle =
             if (isLight) SystemBarStyle.light(cs.background.toArgb(), cs.background.toArgb())
@@ -131,8 +139,19 @@ class MainActivity : ComponentActivity() {
           onOpenGame = viewModel::openGame,
           onCloseGame = viewModel::closeGameDetail,
           onSelectTheme = viewModel::setThemeMode,
+          onTogglePixelSprites = viewModel::setEnablePixelSprites,
           onTogglePhoneSpecsRecs = viewModel::setUsePhoneSpecsForRecs,
           onToggleIncludeGooglePlayData = viewModel::setIncludeGooglePlayData,
+          onLinkGooglePlayStoreDirect = { url ->
+            openGooglePlayDirectUrl(this@MainActivity, url)
+            viewModel.linkGooglePlayStore(
+              accountLabel = "Google Play Store App",
+              syncDetail = "Linked directly to Google Play Store • Order & Google Pay history opened",
+            )
+          },
+          onOpenGooglePlayUrl = { url -> openGooglePlayDirectUrl(this@MainActivity, url) },
+          onUnlinkGooglePlayStore = viewModel::unlinkGooglePlayStore,
+          onToggleIncludeOnlineGames = viewModel::setIncludeOnlineGames,
           onToggleIncludeCloudGames = viewModel::setIncludeCloudGames,
           onTogglePlayGenre = viewModel::togglePlayPreferredGenre,
           onImportPlayTakeout = {
@@ -158,6 +177,7 @@ class MainActivity : ComponentActivity() {
           onSelectPlayStoreFilter = viewModel::selectPlayStoreFilter,
           onSelectControllerFilter = viewModel::selectControllerFilter,
           onSelectPriceFilter = viewModel::selectPriceFilter,
+          onSetPriceRange = viewModel::setPriceRange,
           onSelectMinRatingFilter = viewModel::selectMinRatingFilter,
           onSelectStorageFilter = viewModel::selectStorageFilter,
           onSelectPictureFilter = viewModel::selectPictureFilter,
@@ -170,7 +190,9 @@ class MainActivity : ComponentActivity() {
           onSelectAdsFilter = viewModel::selectAdsFilter,
           onSelectSpecIntensityFilter = viewModel::selectSpecIntensityFilter,
           onSelectSource = viewModel::selectSource,
-          onSelectGenre = viewModel::selectGenre,
+          onToggleGenre = viewModel::toggleGenre,
+          onToggleStyle = viewModel::toggleStyle,
+          onToggleLanguage = viewModel::toggleLanguage,
           onSelectSort = viewModel::setSortOption,
           onClearFilters = viewModel::clearFilters,
           onToggleWishlist = viewModel::toggleWishlist,
@@ -197,8 +219,13 @@ fun SweetBytesRoot(
   onOpenGame: (String) -> Unit,
   onCloseGame: () -> Unit,
   onSelectTheme: (AppThemeMode) -> Unit,
+  onTogglePixelSprites: (Boolean) -> Unit,
   onTogglePhoneSpecsRecs: (Boolean) -> Unit,
   onToggleIncludeGooglePlayData: (Boolean) -> Unit,
+  onLinkGooglePlayStoreDirect: (String) -> Unit,
+  onOpenGooglePlayUrl: (String) -> Unit,
+  onUnlinkGooglePlayStore: () -> Unit,
+  onToggleIncludeOnlineGames: (Boolean) -> Unit,
   onToggleIncludeCloudGames: (Boolean) -> Unit,
   onTogglePlayGenre: (GameGenre) -> Unit,
   onImportPlayTakeout: () -> Unit,
@@ -222,6 +249,7 @@ fun SweetBytesRoot(
   onSelectPlayStoreFilter: (PlayStoreFilter) -> Unit,
   onSelectControllerFilter: (ControllerFilter) -> Unit,
   onSelectPriceFilter: (PriceFilter) -> Unit,
+  onSetPriceRange: (Int, Int) -> Unit,
   onSelectMinRatingFilter: (MinRatingFilter) -> Unit,
   onSelectStorageFilter: (StorageSizeFilter) -> Unit,
   onSelectPictureFilter: (PictureFilter) -> Unit,
@@ -234,7 +262,9 @@ fun SweetBytesRoot(
   onSelectAdsFilter: (AdsFilter) -> Unit,
   onSelectSpecIntensityFilter: (SpecIntensityFilter) -> Unit,
   onSelectSource: (SourcePlatform?) -> Unit,
-  onSelectGenre: (GameGenre?) -> Unit,
+  onToggleGenre: (GameGenre) -> Unit,
+  onToggleStyle: (GameStyle) -> Unit,
+  onToggleLanguage: (GameLanguage) -> Unit,
   onSelectSort: (SortOption) -> Unit,
   onClearFilters: () -> Unit,
   onToggleWishlist: (String) -> Unit,
@@ -257,7 +287,9 @@ fun SweetBytesRoot(
   if (showThemeStudio) {
     ThemeStudioDialog(
       currentTheme = uiState.personalization.themeMode,
+      enablePixelSprites = uiState.personalization.enablePixelSprites,
       onSelectTheme = onSelectTheme,
+      onTogglePixelSprites = onTogglePixelSprites,
       onDismiss = { showThemeStudio = false },
     )
   }
@@ -269,6 +301,10 @@ fun SweetBytesRoot(
       playImportFeedback = uiState.playImportFeedback,
       onTogglePhoneSpecs = onTogglePhoneSpecsRecs,
       onToggleGooglePlayData = onToggleIncludeGooglePlayData,
+      onLinkGooglePlayStoreDirect = onLinkGooglePlayStoreDirect,
+      onOpenGooglePlayUrl = onOpenGooglePlayUrl,
+      onUnlinkGooglePlayStore = onUnlinkGooglePlayStore,
+      onToggleOnlineGames = onToggleIncludeOnlineGames,
       onToggleCloudGames = onToggleIncludeCloudGames,
       onTogglePlayGenre = onTogglePlayGenre,
       onImportPlayTakeout = onImportPlayTakeout,
@@ -281,8 +317,12 @@ fun SweetBytesRoot(
     AllFiltersDialog(
       filters = uiState.filters,
       includeCloudGames = uiState.personalization.includeCloudGames,
+      includeOnlineGames = uiState.personalization.includeOnlineGames,
       onToggleIncludeCloudGames = {
         onToggleIncludeCloudGames(!uiState.personalization.includeCloudGames)
+      },
+      onToggleIncludeOnlineGames = {
+        onToggleIncludeOnlineGames(!uiState.personalization.includeOnlineGames)
       },
       onToggleOfflineOnly = onToggleOfflineOnly,
       onToggleBtControllerOnly = onToggleBtControllerOnly,
@@ -305,7 +345,9 @@ fun SweetBytesRoot(
       onSelectAdsFilter = onSelectAdsFilter,
       onSelectSpecIntensityFilter = onSelectSpecIntensityFilter,
       onSelectSource = onSelectSource,
-      onSelectGenre = onSelectGenre,
+      onToggleGenre = onToggleGenre,
+      onToggleStyle = onToggleStyle,
+      onToggleLanguage = onToggleLanguage,
       onClearFilters = onClearFilters,
       onDismiss = { showAllFilters = false },
     )
@@ -400,14 +442,33 @@ fun SweetBytesRoot(
                     onToggleIncludeCloudGames = {
                       onToggleIncludeCloudGames(!uiState.personalization.includeCloudGames)
                     },
+                    onToggleIncludeOnlineGames = {
+                      onToggleIncludeOnlineGames(!uiState.personalization.includeOnlineGames)
+                    },
                     onToggleOfflineOnly = onToggleOfflineOnly,
                     onToggleBtControllerOnly = onToggleBtControllerOnly,
+                    onToggleIndieOnly = onToggleIndieOnly,
+                    onToggleHideRegionLocked = onToggleHideRegionLocked,
                     onToggleNotOnGooglePlayOnly = onToggleNotOnGooglePlayOnly,
                     onSelectPlayStoreFilter = onSelectPlayStoreFilter,
+                    onSelectControllerFilter = onSelectControllerFilter,
                     onSelectPriceFilter = onSelectPriceFilter,
+                    onSetPriceRange = onSetPriceRange,
+                    onSelectMinRatingFilter = onSelectMinRatingFilter,
+                    onSelectStorageFilter = onSelectStorageFilter,
+                    onSelectPictureFilter = onSelectPictureFilter,
                     onSelectDimensionFilter = onSelectDimensionFilter,
                     onSelectOrientationFilter = onSelectOrientationFilter,
+                    onSelectContentRatingFilter = onSelectContentRatingFilter,
+                    onSelectPixelArtFilter = onSelectPixelArtFilter,
+                    onSelectGachaFilter = onSelectGachaFilter,
+                    onSelectIapFilter = onSelectIapFilter,
+                    onSelectAdsFilter = onSelectAdsFilter,
                     onSelectSpecIntensityFilter = onSelectSpecIntensityFilter,
+                    onSelectSource = onSelectSource,
+                    onToggleGenre = onToggleGenre,
+                    onToggleStyle = onToggleStyle,
+                    onToggleLanguage = onToggleLanguage,
                     onSelectSort = onSelectSort,
                     onClearFilters = onClearFilters,
                     onOpenGame = onOpenGame,
@@ -417,8 +478,12 @@ fun SweetBytesRoot(
                 StoreTab.RANDOM -> {
                   val randomPool =
                     if (uiState.randomRespectsFilters) uiState.filteredGames
-                    else if (uiState.personalization.includeCloudGames) uiState.allGames
-                    else uiState.allGames.filter { !it.isCloudGame }
+                    else {
+                      uiState.allGames.filter { game ->
+                        (uiState.personalization.includeCloudGames || !game.isCloudGame) &&
+                          (uiState.personalization.includeOnlineGames || !game.isOnlineOnly)
+                      }
+                    }
                   RandomGameScreen(
                     game = uiState.currentRandomGame,
                     eligibleCount = randomPool.size,
@@ -451,7 +516,17 @@ fun SweetBytesRoot(
                     allGames = uiState.allGames,
                     userStates = uiState.userStates,
                     deviceProfile = uiState.deviceProfile,
+                    personalization = uiState.personalization,
+                    playImportFeedback = uiState.playImportFeedback,
                     downloadDestination = uiState.downloadDestination,
+                    onSelectTheme = onSelectTheme,
+                    onTogglePixelSprites = onTogglePixelSprites,
+                    onToggleOnlineGames = onToggleIncludeOnlineGames,
+                    onToggleCloudGames = onToggleIncludeCloudGames,
+                    onLinkGooglePlayStoreDirect = onLinkGooglePlayStoreDirect,
+                    onOpenGooglePlayUrl = onOpenGooglePlayUrl,
+                    onUnlinkGooglePlayStore = onUnlinkGooglePlayStore,
+                    onImportPlayTakeout = onImportPlayTakeout,
                     onChooseDownloadFolder = onChooseDownloadFolder,
                     onResetDownloadFolder = onResetDownloadFolder,
                     onOpenGame = onOpenGame,
@@ -463,6 +538,36 @@ fun SweetBytesRoot(
           }
         }
       }
+    }
+
+    // Optional cute moving non-AI pixel sprites playing around the screen edges
+    PixelEdgeSpritesOverlay(
+      themeMode = uiState.personalization.themeMode,
+      enabled = uiState.personalization.enablePixelSprites,
+    )
+  }
+}
+
+private fun openGooglePlayDirectUrl(context: Context, url: String) {
+  val uri = Uri.parse(url)
+  val playStoreIntent =
+    Intent(Intent.ACTION_VIEW, uri).apply {
+      setPackage("com.android.vending")
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+  val launchedPlayApp =
+    runCatching {
+      context.startActivity(playStoreIntent)
+      true
+    }.getOrDefault(false)
+
+  if (!launchedPlayApp) {
+    runCatching {
+      context.startActivity(
+        Intent(Intent.ACTION_VIEW, uri).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+      )
     }
   }
 }

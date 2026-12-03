@@ -1,15 +1,23 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,9 +39,11 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -44,6 +54,7 @@ import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,10 +79,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +105,8 @@ import com.example.model.ControllerFilter
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
+import com.example.model.GameLanguage
+import com.example.model.GameStyle
 import com.example.model.IapFilter
 import com.example.model.LocalGame
 import com.example.model.MinRatingFilter
@@ -108,12 +123,15 @@ import com.example.ui.LiveDiscoveryState
 import com.example.ui.RecommendationMatch
 import com.example.ui.StoreFilterState
 import com.example.ui.components.GameCoverArt
+import com.example.ui.components.GenrePill
 import com.example.ui.components.OfflineTag
 import com.example.ui.components.OrientationPill
 import com.example.ui.components.PaymentMethodPill
 import com.example.ui.components.PriorityPill
 import com.example.ui.components.RegionPill
 import com.example.ui.components.SpecBadgeChip
+import com.example.ui.components.StoreFilterSidebar
+import com.example.ui.components.StylePill
 import com.example.ui.components.SweetAwningStrip
 import com.example.ui.components.ThemeAmbientDecor
 import com.example.ui.theme.LocalAppThemeMode
@@ -144,14 +162,31 @@ fun StorefrontScreen(
   onChooseDownloadFolder: () -> Unit,
   onSearchChange: (String) -> Unit,
   onToggleIncludeCloudGames: () -> Unit,
+  onToggleIncludeOnlineGames: () -> Unit,
   onToggleOfflineOnly: () -> Unit,
   onToggleBtControllerOnly: () -> Unit,
+  onToggleIndieOnly: () -> Unit,
+  onToggleHideRegionLocked: () -> Unit,
   onToggleNotOnGooglePlayOnly: () -> Unit,
   onSelectPlayStoreFilter: (PlayStoreFilter) -> Unit,
+  onSelectControllerFilter: (ControllerFilter) -> Unit,
   onSelectPriceFilter: (PriceFilter) -> Unit,
+  onSetPriceRange: (Int, Int) -> Unit,
+  onSelectMinRatingFilter: (MinRatingFilter) -> Unit,
+  onSelectStorageFilter: (StorageSizeFilter) -> Unit,
+  onSelectPictureFilter: (PictureFilter) -> Unit,
   onSelectDimensionFilter: (DimensionFilter) -> Unit,
   onSelectOrientationFilter: (OrientationFilter) -> Unit,
+  onSelectContentRatingFilter: (ContentRatingFilter) -> Unit,
+  onSelectPixelArtFilter: (PixelArtFilter) -> Unit,
+  onSelectGachaFilter: (GachaFilter) -> Unit,
+  onSelectIapFilter: (IapFilter) -> Unit,
+  onSelectAdsFilter: (AdsFilter) -> Unit,
   onSelectSpecIntensityFilter: (SpecIntensityFilter) -> Unit,
+  onSelectSource: (SourcePlatform?) -> Unit,
+  onToggleGenre: (GameGenre) -> Unit,
+  onToggleStyle: (GameStyle) -> Unit,
+  onToggleLanguage: (GameLanguage) -> Unit,
   onSelectSort: (SortOption) -> Unit,
   onClearFilters: () -> Unit,
   onOpenGame: (String) -> Unit,
@@ -162,43 +197,100 @@ fun StorefrontScreen(
   val cs = MaterialTheme.colorScheme
   val themeMode = LocalAppThemeMode.current
   var sortMenuExpanded by remember { mutableStateOf(false) }
+  var isSidebarExpanded by rememberSaveable { mutableStateOf(false) }
+
+  BackHandler(enabled = isSidebarExpanded) {
+    isSidebarExpanded = false
+  }
 
   val activeFilterCount =
     remember(filters) {
-      listOf(
-          filters.offlineOnly,
-          filters.controllerFilter != ControllerFilter.ALL || filters.btControllerOnly,
-          filters.indieOnly,
-          filters.priceFilter != PriceFilter.ALL || filters.freeOnly,
-          filters.hideRegionLocked,
-          filters.playStoreFilter != PlayStoreFilter.ALL || filters.notOnGooglePlayOnly,
-          filters.minRatingFilter != MinRatingFilter.ALL,
-          filters.storageFilter != StorageSizeFilter.ALL,
-          filters.pictureFilter != PictureFilter.ALL,
-          filters.dimensionFilter != DimensionFilter.ALL,
-          filters.orientationFilter != OrientationFilter.ALL,
-          filters.contentRatingFilter != ContentRatingFilter.ALL_PG13,
-          filters.pixelArtFilter != PixelArtFilter.ALL,
-          filters.gachaFilter != GachaFilter.ALL,
-          filters.iapFilter != IapFilter.ALL,
-          filters.adsFilter != AdsFilter.ALL,
-          filters.specIntensityFilter != SpecIntensityFilter.ALL,
-          filters.selectedSource != null,
-          filters.selectedGenre != null,
-        )
-        .count { it }
+      val baseCount =
+        listOf(
+            filters.offlineOnly,
+            filters.controllerFilter != ControllerFilter.ALL || filters.btControllerOnly,
+            filters.indieOnly,
+            filters.priceFilter != PriceFilter.ALL || filters.freeOnly || filters.hasCustomPriceRange,
+            filters.hideRegionLocked,
+            filters.playStoreFilter != PlayStoreFilter.ALL || filters.notOnGooglePlayOnly,
+            filters.minRatingFilter != MinRatingFilter.ALL,
+            filters.storageFilter != StorageSizeFilter.ALL,
+            filters.pictureFilter != PictureFilter.ALL,
+            filters.dimensionFilter != DimensionFilter.ALL,
+            filters.orientationFilter != OrientationFilter.ALL,
+            filters.contentRatingFilter != ContentRatingFilter.ALL_PG13,
+            filters.pixelArtFilter != PixelArtFilter.ALL,
+            filters.gachaFilter != GachaFilter.ALL,
+            filters.iapFilter != IapFilter.ALL,
+            filters.adsFilter != AdsFilter.ALL,
+            filters.specIntensityFilter != SpecIntensityFilter.ALL,
+            filters.selectedSource != null,
+          )
+          .count { it }
+      val genreCount =
+        if (filters.selectedGenres.isNotEmpty()) filters.selectedGenres.size
+        else if (filters.selectedGenre != null) 1
+        else 0
+      baseCount + genreCount + filters.selectedStyles.size + filters.selectedLanguages.size
     }
 
-  PullToRefreshBox(
-    isRefreshing = isPullRefreshing,
-    onRefresh = onPullRefreshStore,
-    modifier = modifier.fillMaxSize().testTag("store_pull_to_refresh"),
-  ) {
-    LazyColumn(
-      modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+  BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val dockSidebarInline = maxWidth >= 760.dp
+
+    Row(modifier = Modifier.fillMaxSize()) {
+      if (dockSidebarInline) {
+        AnimatedVisibility(
+          visible = isSidebarExpanded,
+          enter = slideInHorizontally(initialOffsetX = { -it }),
+          exit = slideOutHorizontally(targetOffsetX = { -it }),
+        ) {
+          StoreFilterSidebar(
+            filters = filters,
+            activeFilterCount = activeFilterCount,
+            includeCloudGames = personalization.includeCloudGames,
+            includeOnlineGames = personalization.includeOnlineGames,
+            onToggleIncludeCloudGames = onToggleIncludeCloudGames,
+            onToggleIncludeOnlineGames = onToggleIncludeOnlineGames,
+            onToggleOfflineOnly = onToggleOfflineOnly,
+            onToggleBtControllerOnly = onToggleBtControllerOnly,
+            onToggleIndieOnly = onToggleIndieOnly,
+            onToggleHideRegionLocked = onToggleHideRegionLocked,
+            onSelectPlayStoreFilter = onSelectPlayStoreFilter,
+            onSelectControllerFilter = onSelectControllerFilter,
+            onSelectPriceFilter = onSelectPriceFilter,
+            onSetPriceRange = onSetPriceRange,
+            onSelectMinRatingFilter = onSelectMinRatingFilter,
+            onSelectStorageFilter = onSelectStorageFilter,
+            onSelectPictureFilter = onSelectPictureFilter,
+            onSelectDimensionFilter = onSelectDimensionFilter,
+            onSelectOrientationFilter = onSelectOrientationFilter,
+            onSelectContentRatingFilter = onSelectContentRatingFilter,
+            onSelectPixelArtFilter = onSelectPixelArtFilter,
+            onSelectGachaFilter = onSelectGachaFilter,
+            onSelectIapFilter = onSelectIapFilter,
+            onSelectAdsFilter = onSelectAdsFilter,
+            onSelectSpecIntensityFilter = onSelectSpecIntensityFilter,
+            onSelectSource = onSelectSource,
+            onToggleGenre = onToggleGenre,
+            onToggleStyle = onToggleStyle,
+            onToggleLanguage = onToggleLanguage,
+            onClearFilters = onClearFilters,
+            onCollapse = { isSidebarExpanded = false },
+            modifier = Modifier.width(304.dp),
+          )
+        }
+      }
+
+      PullToRefreshBox(
+        isRefreshing = isPullRefreshing,
+        onRefresh = onPullRefreshStore,
+        modifier = Modifier.weight(1f).fillMaxHeight().testTag("store_pull_to_refresh"),
+      ) {
+        LazyColumn(
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
     // Header Brand + Theme Studio + Pad Status
     item(key = "header") {
       StoreTopHeader(
@@ -317,6 +409,10 @@ fun StorefrontScreen(
       spotlightGame != null &&
         filters.searchQuery.isBlank() &&
         filters.selectedGenre == null &&
+        filters.selectedGenres.isEmpty() &&
+        filters.selectedStyles.isEmpty() &&
+        filters.selectedLanguages.isEmpty() &&
+        !filters.hasCustomPriceRange &&
         filters.pictureFilter != PictureFilter.NO_PICTURES
     ) {
       item(key = "hero") {
@@ -337,7 +433,7 @@ fun StorefrontScreen(
         modifier = Modifier.fillMaxWidth().testTag("search_games_input"),
         placeholder = {
           Text(
-            "Search Itch, Play, F-Droid, GitHub, GitLab, Patreon, Cloud…",
+            "Search Epic Games, TapTap, MiniReview, Itch, Play, Uptodown…",
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
           )
@@ -397,12 +493,14 @@ fun StorefrontScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           FilterChip(
-            selected = activeFilterCount > 0,
-            onClick = onOpenAllFilters,
+            selected = isSidebarExpanded || activeFilterCount > 0,
+            onClick = { isSidebarExpanded = !isSidebarExpanded },
             modifier = Modifier.testTag("open_all_filters_button"),
             label = {
               Text(
-                if (activeFilterCount > 0) "Filters ($activeFilterCount)" else "All Filters",
+                if (activeFilterCount > 0) "Filters Sidebar ($activeFilterCount)"
+                else if (isSidebarExpanded) "Hide Filters"
+                else "Filters Sidebar",
                 fontWeight = FontWeight.SemiBold,
               )
             },
@@ -423,10 +521,24 @@ fun StorefrontScreen(
             border =
               FilterChipDefaults.filterChipBorder(
                 enabled = true,
-                selected = activeFilterCount > 0,
+                selected = isSidebarExpanded || activeFilterCount > 0,
                 borderColor = cs.outline,
                 selectedBorderColor = cs.primary,
               ),
+          )
+
+          FilterChip(
+            selected = personalization.includeOnlineGames,
+            onClick = onToggleIncludeOnlineGames,
+            modifier = Modifier.testTag("filter_include_online_games"),
+            label = { Text("Include Online") },
+            leadingIcon = {
+              Icon(
+                imageVector = Icons.Rounded.Wifi,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+              )
+            },
           )
 
           FilterChip(
@@ -557,6 +669,78 @@ fun StorefrontScreen(
             )
           }
         }
+
+        // Game Genre Filter Pills Row
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Genres:",
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+          )
+          GameGenre.entries.forEach { genre ->
+            val selected = filters.selectedGenres.contains(genre) || filters.selectedGenre == genre
+            FilterChip(
+              selected = selected,
+              onClick = { onToggleGenre(genre) },
+              modifier = Modifier.testTag("quick_genre_${genre.name.lowercase()}"),
+              label = { Text(genre.label) },
+              colors =
+                FilterChipDefaults.filterChipColors(
+                  containerColor = cs.surface,
+                  selectedContainerColor = cs.primaryContainer,
+                  selectedLabelColor = cs.primary,
+                ),
+              border =
+                FilterChipDefaults.filterChipBorder(
+                  enabled = true,
+                  selected = selected,
+                  borderColor = cs.outline,
+                  selectedBorderColor = cs.primary,
+                ),
+            )
+          }
+        }
+
+        // Game Style / Visual Vibe Filter Pills Row
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Styles:",
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+          )
+          GameStyle.entries.forEach { style ->
+            val selected = filters.selectedStyles.contains(style)
+            FilterChip(
+              selected = selected,
+              onClick = { onToggleStyle(style) },
+              modifier = Modifier.testTag("quick_style_${style.name.lowercase()}"),
+              label = { Text(style.label) },
+              colors =
+                FilterChipDefaults.filterChipColors(
+                  containerColor = cs.surface,
+                  selectedContainerColor = cs.secondaryContainer,
+                  selectedLabelColor = cs.onSecondaryContainer,
+                ),
+              border =
+                FilterChipDefaults.filterChipBorder(
+                  enabled = true,
+                  selected = selected,
+                  borderColor = cs.outline,
+                  selectedBorderColor = cs.secondary,
+                ),
+            )
+          }
+        }
       }
     }
 
@@ -570,8 +754,15 @@ fun StorefrontScreen(
         Column {
           Text(
             text =
-              if (personalization.includeCloudGames) "${games.size} Android Games (Local + Cloud)"
-              else "${games.size} Android Local Games",
+              when {
+                personalization.includeOnlineGames && personalization.includeCloudGames ->
+                  "${games.size} Android Games (Offline + Online + Cloud)"
+                personalization.includeOnlineGames ->
+                  "${games.size} Android Games (Offline + Online)"
+                personalization.includeCloudGames ->
+                  "${games.size} Android Games (Local + Cloud)"
+                else -> "${games.size} Android Local Games"
+              },
             style = MaterialTheme.typography.titleMedium,
             color = cs.onBackground,
           )
@@ -700,7 +891,7 @@ fun StorefrontScreen(
               )
               Text(
                 text =
-                  "Checking Google Play, Itch.io, F-Droid, IzzyOnDroid, GitHub, Game Jolt, Archive.org, GitLab, Codeberg, GamerPower & Patreon/Reddit.",
+                  "Checking Epic Games Android, TapTap, MiniReview, Uptodown, QooApp, APKPure, Google Play, Itch.io, F-Droid, IzzyOnDroid, GitHub, Game Jolt & Reddit.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
               )
@@ -785,7 +976,7 @@ fun StorefrontScreen(
           ) {
             Text(
               text =
-                "Showing ${games.size} matching games (${totalCatalogCount} loaded across ${if (personalization.includeCloudGames) "16+" else "13+"} stores & creator hubs • Batch #$discoveryPage)",
+                "Showing ${games.size} matching games (${totalCatalogCount} loaded across ${if (personalization.includeCloudGames) "21+" else "18+"} stores & creator hubs • Batch #$discoveryPage)",
               style = MaterialTheme.typography.bodySmall,
               color = cs.onSurfaceVariant,
             )
@@ -822,6 +1013,107 @@ fun StorefrontScreen(
     item(key = "footer_spacer") {
       Spacer(modifier = Modifier.height(12.dp))
     }
+        }
+      }
+    }
+
+    // Subtle left-edge collapsible sidebar handle when collapsed
+    AnimatedVisibility(
+      visible = !isSidebarExpanded,
+      enter = fadeIn(),
+      exit = fadeOut(),
+      modifier = Modifier.align(Alignment.CenterStart),
+    ) {
+      Surface(
+        shape = RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp),
+        color = if (activeFilterCount > 0) cs.primaryContainer else cs.surface.copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, if (activeFilterCount > 0) cs.primary else cs.outline),
+        tonalElevation = 4.dp,
+        modifier =
+          Modifier.clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
+            .clickable { isSidebarExpanded = true }
+            .testTag("edge_expand_filter_sidebar_handle"),
+      ) {
+        Column(
+          modifier = Modifier.padding(horizontal = 5.dp, vertical = 10.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = "Expand filters sidebar",
+            tint = cs.primary,
+            modifier = Modifier.size(16.dp),
+          )
+          if (activeFilterCount > 0) {
+            Text(
+              text = activeFilterCount.toString(),
+              style = MaterialTheme.typography.labelSmall,
+              color = cs.primary,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+        }
+      }
+    }
+
+    // Compact-screen collapsible slide-out overlay sidebar with dim scrim
+    if (!dockSidebarInline) {
+      AnimatedVisibility(
+        visible = isSidebarExpanded,
+        enter = fadeIn(),
+        exit = fadeOut(),
+      ) {
+        Box(
+          modifier =
+            Modifier.fillMaxSize()
+              .background(Color.Black.copy(alpha = 0.45f))
+              .clickable { isSidebarExpanded = false }
+              .testTag("filter_sidebar_scrim")
+        )
+      }
+
+      AnimatedVisibility(
+        visible = isSidebarExpanded,
+        enter = slideInHorizontally(initialOffsetX = { -it }),
+        exit = slideOutHorizontally(targetOffsetX = { -it }),
+        modifier = Modifier.align(Alignment.CenterStart),
+      ) {
+        StoreFilterSidebar(
+          filters = filters,
+          activeFilterCount = activeFilterCount,
+          includeCloudGames = personalization.includeCloudGames,
+          includeOnlineGames = personalization.includeOnlineGames,
+          onToggleIncludeCloudGames = onToggleIncludeCloudGames,
+          onToggleIncludeOnlineGames = onToggleIncludeOnlineGames,
+          onToggleOfflineOnly = onToggleOfflineOnly,
+          onToggleBtControllerOnly = onToggleBtControllerOnly,
+          onToggleIndieOnly = onToggleIndieOnly,
+          onToggleHideRegionLocked = onToggleHideRegionLocked,
+          onSelectPlayStoreFilter = onSelectPlayStoreFilter,
+          onSelectControllerFilter = onSelectControllerFilter,
+          onSelectPriceFilter = onSelectPriceFilter,
+          onSetPriceRange = onSetPriceRange,
+          onSelectMinRatingFilter = onSelectMinRatingFilter,
+          onSelectStorageFilter = onSelectStorageFilter,
+          onSelectPictureFilter = onSelectPictureFilter,
+          onSelectDimensionFilter = onSelectDimensionFilter,
+          onSelectOrientationFilter = onSelectOrientationFilter,
+          onSelectContentRatingFilter = onSelectContentRatingFilter,
+          onSelectPixelArtFilter = onSelectPixelArtFilter,
+          onSelectGachaFilter = onSelectGachaFilter,
+          onSelectIapFilter = onSelectIapFilter,
+          onSelectAdsFilter = onSelectAdsFilter,
+          onSelectSpecIntensityFilter = onSelectSpecIntensityFilter,
+          onSelectSource = onSelectSource,
+          onToggleGenre = onToggleGenre,
+          onToggleStyle = onToggleStyle,
+          onToggleLanguage = onToggleLanguage,
+          onClearFilters = onClearFilters,
+          onCollapse = { isSidebarExpanded = false },
+          modifier = Modifier.widthIn(max = 312.dp).fillMaxWidth(0.84f),
+        )
+      }
     }
   }
 }
@@ -1048,9 +1340,12 @@ private fun PhoneAndPlayRecommendationsSection(
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
                   Text(
-                    text = match.game.dimension.label + " • " + match.game.screenOrientation.shortLabel,
+                    text = "${match.game.genre.label} • ${match.game.dimension.label} • ${match.game.screenOrientation.shortLabel}",
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
                   )
                   Text(
                     text = match.game.formattedPrice,
@@ -1163,9 +1458,11 @@ private fun StoreHeroBanner(
         }
 
         Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+          GenrePill(genre = featuredGame.genre)
           SpecBadgeChip(
             label = "${featuredGame.dimension.label} • ${featuredGame.screenOrientation.shortLabel}",
             accent = cs.tertiary,
@@ -1328,16 +1625,21 @@ fun GameStoreCard(
         modifier = Modifier.padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
       ) {
-        // Payment Method + Orientation + 2D/3D + Art/Monetization Tags
+        // Genre + Style + Payment Method + Orientation + 2D/3D + Monetization Tags
         Row(
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          GenrePill(genre = game.genre)
+          val visibleStyles = game.effectiveStyles.take(2)
+          visibleStyles.forEach { style ->
+            StylePill(style = style)
+          }
           PaymentMethodPill(paymentSummary = game.paymentSummary)
           OrientationPill(orientation = game.screenOrientation)
           SpecBadgeChip(label = game.dimension.label, accent = cs.tertiary)
-          if (game.isPixelArt) {
+          if (game.isPixelArt && GameStyle.PIXEL_ART !in visibleStyles) {
             SpecBadgeChip(label = "Pixel Art", accent = cs.secondary)
           }
           if (game.hasGacha) {
@@ -1394,6 +1696,13 @@ fun GameStoreCard(
             label = game.specs.minAndroidLabel,
             icon = Icons.Rounded.Smartphone,
             accent = cs.tertiary,
+          )
+          SpecBadgeChip(
+            label =
+              game.effectiveLanguages.take(2).joinToString("/") { it.code } +
+                if (game.effectiveLanguages.size > 2) " +${game.effectiveLanguages.size - 2}" else "",
+            icon = Icons.Rounded.Language,
+            accent = cs.primary,
           )
           SpecBadgeChip(
             label = game.contentRating.label,

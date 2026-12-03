@@ -145,6 +145,67 @@ fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
           center = Offset(padCenter.x + padR * 0.22f, padCenter.y - padR * 0.22f),
         )
       }
+      AppThemeMode.COZY_TEA_TIME -> {
+        val cupCenter = Offset(w * 0.85f, h * 0.56f)
+        val r = minOf(w, h) * 0.2f
+        drawRoundRect(
+          color = primary.copy(alpha = 0.22f),
+          topLeft = Offset(cupCenter.x - r, cupCenter.y - r * 0.65f),
+          size = Size(r * 2f, r * 1.3f),
+          cornerRadius = CornerRadius(r * 0.35f, r * 0.35f),
+        )
+        drawCircle(
+          color = secondary.copy(alpha = 0.35f),
+          radius = r * 0.42f,
+          center = Offset(cupCenter.x + r * 1.05f, cupCenter.y),
+          style = Stroke(width = 5f),
+        )
+      }
+      AppThemeMode.PIXEL_BAKERY -> {
+        val center = Offset(w * 0.84f, h * 0.46f)
+        val r = minOf(w, h) * 0.22f
+        drawCircle(
+          color = secondary.copy(alpha = 0.2f),
+          radius = r,
+          center = center,
+        )
+        drawCircle(
+          color = primary.copy(alpha = 0.35f),
+          radius = r * 0.62f,
+          center = center,
+          style = Stroke(width = 5f),
+        )
+      }
+      AppThemeMode.STARLIGHT_CAMPFIRE -> {
+        val stars = listOf(
+          Offset(w * 0.72f, h * 0.22f),
+          Offset(w * 0.86f, h * 0.18f),
+          Offset(w * 0.91f, h * 0.42f),
+          Offset(w * 0.79f, h * 0.58f),
+        )
+        stars.forEachIndexed { idx, pt ->
+          drawCircle(
+            color = (if (idx % 2 == 0) secondary else tertiary).copy(alpha = 0.42f),
+            radius = if (idx % 2 == 0) 5f else 3.5f,
+            center = pt,
+          )
+        }
+      }
+      AppThemeMode.SUNNY_PICNIC -> {
+        val sunCenter = Offset(w * 0.88f, h * 0.24f)
+        val r = minOf(w, h) * 0.18f
+        drawCircle(
+          color = tertiary.copy(alpha = 0.24f),
+          radius = r,
+          center = sunCenter,
+        )
+        drawCircle(
+          color = primary.copy(alpha = 0.16f),
+          radius = r * 1.35f,
+          center = sunCenter,
+          style = Stroke(width = 3f),
+        )
+      }
       AppThemeMode.LIGHT,
       AppThemeMode.DARK -> {
         // Subtle frosted donut ring + retro candy-counter stripes in the corner

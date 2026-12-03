@@ -22,7 +22,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
@@ -56,6 +59,8 @@ import com.example.model.ControllerFilter
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
+import com.example.model.GameLanguage
+import com.example.model.GameStyle
 import com.example.model.IapFilter
 import com.example.model.MinRatingFilter
 import com.example.model.OrientationFilter
@@ -72,20 +77,25 @@ import com.example.ui.theme.colorSchemeForTheme
 @Composable
 fun ThemeStudioDialog(
   currentTheme: AppThemeMode,
+  enablePixelSprites: Boolean,
   onSelectTheme: (AppThemeMode) -> Unit,
+  onTogglePixelSprites: (Boolean) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val cs = MaterialTheme.colorScheme
-  Dialog(onDismissRequest = onDismiss) {
+  Dialog(
+    onDismissRequest = onDismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
     Surface(
       shape = RoundedCornerShape(24.dp),
       color = cs.surface,
       border = BorderStroke(1.dp, cs.outline),
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(max = 660.dp),
     ) {
       Column(
-        modifier = Modifier.padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -102,7 +112,7 @@ fun ThemeStudioDialog(
               tint = cs.primary,
             )
             Text(
-              text = "Flavor & Theme Studio",
+              text = "Flavor & Pixel Theme Studio",
               style = MaterialTheme.typography.titleLarge,
             )
           }
@@ -113,61 +123,92 @@ fun ThemeStudioDialog(
 
         SweetAwningStrip()
 
-        AppThemeMode.entries.forEach { mode ->
-          val palette = colorSchemeForTheme(mode)
-          val selected = mode == currentTheme
-          Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (selected) cs.primaryContainer else cs.surfaceVariant,
-            border = BorderStroke(1.5.dp, if (selected) cs.primary else cs.outline),
-            modifier =
-              Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { onSelectTheme(mode) }
-                .testTag("theme_option_${mode.name.lowercase()}"),
+        // Optional Non-AI Pixel Sprites Toggle
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = cs.surfaceVariant,
+          border = BorderStroke(1.dp, cs.outline),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.padding(12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+              Text(
+                text = "Cute Edge Pixel Sprites (Optional)",
+                style = MaterialTheme.typography.titleSmall,
+              )
+              Text(
+                text = "Original hand-coded pixel critters playing & having tea time along screen edges (Non-AI, Free / CC0).",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+              )
+            }
+            Switch(
+              checked = enablePixelSprites,
+              onCheckedChange = onTogglePixelSprites,
+              modifier = Modifier.testTag("dialog_toggle_pixel_sprites"),
+            )
+          }
+        }
+
+        Column(
+          modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          AppThemeMode.entries.forEach { mode ->
+            val selected = mode == currentTheme
+            Surface(
+              shape = RoundedCornerShape(16.dp),
+              color = if (selected) cs.primaryContainer else cs.surfaceVariant,
+              border = BorderStroke(1.5.dp, if (selected) cs.primary else cs.outline),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .clip(RoundedCornerShape(16.dp))
+                  .clickable { onSelectTheme(mode) }
+                  .testTag("theme_option_${mode.name.lowercase()}"),
             ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+              Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                  Box(
-                    modifier =
-                      Modifier.size(16.dp).clip(CircleShape).background(palette.background)
-                  )
-                  Box(
-                    modifier =
-                      Modifier.size(16.dp).clip(CircleShape).background(palette.primary)
-                  )
-                  Box(
-                    modifier =
-                      Modifier.size(16.dp).clip(CircleShape).background(palette.secondary)
-                  )
-                }
-                Column {
-                  Text(
-                    text = mode.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = cs.onSurface,
-                  )
-                  Text(
-                    text = mode.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                  )
-                }
-              }
-              if (selected) {
-                Icon(
-                  imageVector = Icons.Rounded.CheckCircle,
-                  contentDescription = "Selected theme",
-                  tint = cs.primary,
+                ThemePixelPreviewStage(
+                  themeMode = mode,
+                  showSprites = enablePixelSprites,
                 )
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = mode.label,
+                      style = MaterialTheme.typography.titleSmall,
+                      color = cs.onSurface,
+                      fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                      text = "${mode.subtitle} • ${mode.spriteSceneTitle}",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = cs.onSurfaceVariant,
+                    )
+                    Text(
+                      text = "Created by: ${mode.spriteCreatorName} • ${mode.spriteLicense}",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = cs.primary,
+                    )
+                  }
+                  if (selected) {
+                    Icon(
+                      imageVector = Icons.Rounded.CheckCircle,
+                      contentDescription = "Selected theme",
+                      tint = cs.primary,
+                    )
+                  }
+                }
               }
             }
           }
@@ -185,6 +226,10 @@ fun PersonalizationDialog(
   playImportFeedback: String?,
   onTogglePhoneSpecs: (Boolean) -> Unit,
   onToggleGooglePlayData: (Boolean) -> Unit,
+  onLinkGooglePlayStoreDirect: (String) -> Unit,
+  onOpenGooglePlayUrl: (String) -> Unit,
+  onUnlinkGooglePlayStore: () -> Unit,
+  onToggleOnlineGames: (Boolean) -> Unit,
   onToggleCloudGames: (Boolean) -> Unit,
   onTogglePlayGenre: (GameGenre) -> Unit,
   onImportPlayTakeout: () -> Unit,
@@ -269,7 +314,38 @@ fun PersonalizationDialog(
           }
         }
 
-        // Option 2: Include Cloud Games
+        // Option 2: Include Online Android Games
+        Surface(
+          shape = RoundedCornerShape(16.dp),
+          color = cs.surfaceVariant,
+          border = BorderStroke(1.dp, cs.outline),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            modifier = Modifier.padding(14.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+              Text(
+                text = "Include Online Android Games",
+                style = MaterialTheme.typography.titleSmall,
+              )
+              Text(
+                text = "Optionally add online-required multiplayer & live Android games alongside offline-ready local titles.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+              )
+            }
+            Switch(
+              checked = personalization.includeOnlineGames,
+              onCheckedChange = onToggleOnlineGames,
+              modifier = Modifier.testTag("toggle_include_online_games"),
+            )
+          }
+        }
+
+        // Option 3: Include Cloud Games
         Surface(
           shape = RoundedCornerShape(16.dp),
           color = cs.surfaceVariant,
@@ -300,7 +376,7 @@ fun PersonalizationDialog(
           }
         }
 
-        // Option 3: Include Google Play Data
+        // Option 4: Link Google Play Store Directly for Google Pay & Play Data
         Surface(
           shape = RoundedCornerShape(16.dp),
           color = cs.surfaceVariant,
@@ -318,12 +394,16 @@ fun PersonalizationDialog(
             ) {
               Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
-                  text = "Include Google Play Data",
+                  text = "Google Play Store & Google Pay Data",
                   style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                   text =
-                    "Boost recommendations using your Google Play Takeout history or played genres.",
+                    if (personalization.googlePlayLinked) {
+                      "Linked directly to Google Play Store (${personalization.googlePlayAccountLabel.ifBlank { "Active" }})."
+                    } else {
+                      "Link Google Play Store directly to access your Google Pay order history, Play library & played genres."
+                    },
                   style = MaterialTheme.typography.bodySmall,
                   color = cs.onSurfaceVariant,
                 )
@@ -335,18 +415,95 @@ fun PersonalizationDialog(
               )
             }
 
-            if (personalization.includeGooglePlayData) {
+            // Direct Google Play Store + Google Pay link action
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Button(
+                onClick = {
+                  onLinkGooglePlayStoreDirect("https://play.google.com/store/account/orderhistory")
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = cs.primary),
+                modifier = Modifier.weight(1f).testTag("link_google_play_direct_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Link,
+                  contentDescription = null,
+                  tint = cs.onPrimary,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text =
+                    if (personalization.googlePlayLinked) "Open Play & Pay History"
+                    else "Link Google Play Store",
+                  color = cs.onPrimary,
+                  fontWeight = FontWeight.SemiBold,
+                )
+              }
+              if (personalization.googlePlayLinked) {
+                OutlinedButton(
+                  onClick = onUnlinkGooglePlayStore,
+                  modifier = Modifier.testTag("unlink_google_play_button"),
+                ) {
+                  Text("Unlink")
+                }
+              }
+            }
+
+            if (personalization.includeGooglePlayData || personalization.googlePlayLinked) {
               HorizontalDivider(color = cs.outline)
 
-              if (personalization.importedPlaySummary.isNotBlank()) {
-                Text(
-                  text = personalization.importedPlaySummary,
-                  style = MaterialTheme.typography.labelMedium,
-                  color = cs.primary,
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                FilterChip(
+                  selected = false,
+                  onClick = { onOpenGooglePlayUrl("https://play.google.com/store/account/orderhistory") },
+                  modifier = Modifier.testTag("open_google_pay_orders_chip"),
+                  label = { Text("Google Pay Orders", style = MaterialTheme.typography.labelSmall) },
+                  leadingIcon = {
+                    Icon(Icons.Rounded.Payments, contentDescription = null, modifier = Modifier.size(14.dp))
+                  },
                 )
-              } else if (playImportFeedback != null) {
+                FilterChip(
+                  selected = false,
+                  onClick = { onOpenGooglePlayUrl("https://play.google.com/store/paymentmethods") },
+                  modifier = Modifier.testTag("open_google_pay_methods_chip"),
+                  label = { Text("Play Payment Methods", style = MaterialTheme.typography.labelSmall) },
+                  leadingIcon = {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                  },
+                )
+                FilterChip(
+                  selected = false,
+                  onClick = { onOpenGooglePlayUrl("https://play.google.com/apps") },
+                  modifier = Modifier.testTag("open_google_play_library_chip"),
+                  label = { Text("Play Library", style = MaterialTheme.typography.labelSmall) },
+                  leadingIcon = {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                  },
+                )
+                FilterChip(
+                  selected = false,
+                  onClick = { onOpenGooglePlayUrl("https://takeout.google.com/settings/takeout/custom/google_play_store") },
+                  modifier = Modifier.testTag("open_google_play_takeout_chip"),
+                  label = { Text("Export Play / Pay Data", style = MaterialTheme.typography.labelSmall) },
+                  leadingIcon = {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                  },
+                )
+              }
+
+              val statusMsg =
+                personalization.importedPlaySummary.ifBlank {
+                  personalization.googlePayLastSyncLabel.ifBlank { playImportFeedback.orEmpty() }
+                }
+              if (statusMsg.isNotBlank()) {
                 Text(
-                  text = playImportFeedback,
+                  text = statusMsg,
                   style = MaterialTheme.typography.labelMedium,
                   color = cs.primary,
                 )
@@ -366,7 +523,7 @@ fun PersonalizationDialog(
                     modifier = Modifier.size(16.dp),
                   )
                   Spacer(modifier = Modifier.width(6.dp))
-                  Text("Import Play Takeout")
+                  Text("Import Play / Pay JSON")
                 }
                 if (
                   personalization.importedPlaySummary.isNotBlank() ||
@@ -418,7 +575,9 @@ fun PersonalizationDialog(
 fun AllFiltersDialog(
   filters: StoreFilterState,
   includeCloudGames: Boolean,
+  includeOnlineGames: Boolean,
   onToggleIncludeCloudGames: () -> Unit,
+  onToggleIncludeOnlineGames: () -> Unit,
   onToggleOfflineOnly: () -> Unit,
   onToggleBtControllerOnly: () -> Unit,
   onToggleIndieOnly: () -> Unit,
@@ -440,7 +599,9 @@ fun AllFiltersDialog(
   onSelectAdsFilter: (AdsFilter) -> Unit,
   onSelectSpecIntensityFilter: (SpecIntensityFilter) -> Unit,
   onSelectSource: (SourcePlatform?) -> Unit,
-  onSelectGenre: (GameGenre?) -> Unit,
+  onToggleGenre: (GameGenre) -> Unit,
+  onToggleStyle: (GameStyle) -> Unit,
+  onToggleLanguage: (GameLanguage) -> Unit = {},
   onClearFilters: () -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -488,6 +649,12 @@ fun AllFiltersDialog(
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             FilterChip(
+              selected = includeOnlineGames,
+              onClick = onToggleIncludeOnlineGames,
+              modifier = Modifier.testTag("dialog_filter_include_online"),
+              label = { Text("Include Online Games") },
+            )
+            FilterChip(
               selected = includeCloudGames,
               onClick = onToggleIncludeCloudGames,
               modifier = Modifier.testTag("dialog_filter_include_cloud"),
@@ -508,6 +675,54 @@ fun AllFiltersDialog(
               onClick = onToggleIndieOnly,
               label = { Text("Indie Only") },
             )
+          }
+
+          FilterSectionTitle("Game Genres")
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            GameGenre.entries.forEach { genre ->
+              val isSelected = genre in filters.selectedGenres || filters.selectedGenre == genre
+              FilterChip(
+                selected = isSelected,
+                onClick = { onToggleGenre(genre) },
+                modifier = Modifier.testTag("dialog_filter_genre_${genre.name.lowercase()}"),
+                label = { Text(genre.label) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Game Styles & Visual Vibe")
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            GameStyle.entries.forEach { style ->
+              val isSelected = style in filters.selectedStyles
+              FilterChip(
+                selected = isSelected,
+                onClick = { onToggleStyle(style) },
+                modifier = Modifier.testTag("dialog_filter_style_${style.name.lowercase()}"),
+                label = { Text(style.label) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Languages")
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            GameLanguage.entries.forEach { lang ->
+              val isSelected = lang in filters.selectedLanguages
+              FilterChip(
+                selected = isSelected,
+                onClick = { onToggleLanguage(lang) },
+                modifier = Modifier.testTag("dialog_filter_lang_${lang.name.lowercase()}"),
+                label = { Text("${lang.code} • ${lang.label}") },
+              )
+            }
           }
 
           FilterSectionTitle("Google Play Store Availability")
@@ -689,7 +904,7 @@ fun AllFiltersDialog(
             color = cs.onSurfaceVariant,
           )
 
-          FilterSectionTitle("Creator Source & Genre (Android Only)")
+          FilterSectionTitle("Mobile & Creator Hubs (Epic Games, TapTap, MiniReview, Itch, Play & More)")
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -700,16 +915,10 @@ fun AllFiltersDialog(
                 FilterChip(
                   selected = filters.selectedSource == src,
                   onClick = { onSelectSource(src) },
+                  modifier = Modifier.testTag("dialog_filter_source_${src.name.lowercase()}"),
                   label = { Text(src.label) },
                 )
               }
-            GameGenre.entries.forEach { genre ->
-              FilterChip(
-                selected = filters.selectedGenre == genre,
-                onClick = { onSelectGenre(genre) },
-                label = { Text(genre.label) },
-              )
-            }
           }
         }
 

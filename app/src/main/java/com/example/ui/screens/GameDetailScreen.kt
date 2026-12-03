@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Payments
@@ -105,12 +106,14 @@ import com.example.model.GameReview
 import com.example.model.LocalGame
 import com.example.model.ReviewSource
 import com.example.ui.components.GameCoverArt
+import com.example.ui.components.GenrePill
 import com.example.ui.components.OfflineTag
 import com.example.ui.components.OrientationPill
 import com.example.ui.components.PaymentMethodPill
 import com.example.ui.components.PriorityPill
 import com.example.ui.components.RegionPill
 import com.example.ui.components.SpecBadgeChip
+import com.example.ui.components.StylePill
 import com.example.ui.theme.StatusFail
 import com.example.ui.theme.StatusPass
 import com.example.ui.theme.StatusWarn
@@ -412,17 +415,27 @@ fun GameDetailScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
+            GenrePill(genre = game.genre)
+            game.effectiveStyles.forEach { style ->
+              StylePill(style = style)
+            }
             SpecBadgeChip(label = game.dimension.label, accent = cs.tertiary)
             SpecBadgeChip(
               label = game.screenOrientation.label,
               icon = Icons.Rounded.ScreenRotation,
               accent = cs.tertiary,
             )
-            SpecBadgeChip(label = game.contentRating.label, accent = cs.onSurfaceVariant)
             SpecBadgeChip(
-              label = if (game.isPixelArt) "Pixel Art" else "Non-Pixel",
-              accent = cs.secondary,
+              label =
+                game.effectiveLanguages.take(4).joinToString(", ") { it.code } +
+                  if (game.effectiveLanguages.size > 4) " +${game.effectiveLanguages.size - 4}" else "",
+              icon = Icons.Rounded.Language,
+              accent = cs.primary,
             )
+            SpecBadgeChip(label = game.contentRating.label, accent = cs.onSurfaceVariant)
+            if (game.isPixelArt && com.example.model.GameStyle.PIXEL_ART !in game.effectiveStyles) {
+              SpecBadgeChip(label = "Pixel Art", accent = cs.secondary)
+            }
             SpecBadgeChip(
               label = if (game.hasGacha) "Gacha" else "No Gacha",
               accent = if (game.hasGacha) cs.secondary else cs.primary,

@@ -164,6 +164,126 @@ private val RainyFrogPalette =
     onError = FrogTextPrimary,
   )
 
+private val CozyTeaTimePalette =
+  lightColorScheme(
+    primary = TeaPrimary,
+    onPrimary = TeaSurface,
+    primaryContainer = TeaPrimaryContainer,
+    onPrimaryContainer = TeaPrimary,
+    secondary = TeaSecondary,
+    onSecondary = TeaSurface,
+    secondaryContainer = TeaSecondaryContainer,
+    onSecondaryContainer = TeaSecondary,
+    tertiary = TeaTertiary,
+    onTertiary = TeaSurface,
+    tertiaryContainer = TeaTertiaryContainer,
+    onTertiaryContainer = TeaTertiary,
+    background = TeaBg,
+    onBackground = TeaTextPrimary,
+    surface = TeaSurface,
+    onSurface = TeaTextPrimary,
+    surfaceVariant = TeaSurfaceVariant,
+    onSurfaceVariant = TeaTextSecondary,
+    surfaceContainerLowest = TeaSurface,
+    surfaceContainerLow = TeaBg,
+    surfaceContainer = TeaSurfaceVariant,
+    surfaceContainerHigh = TeaSurfaceHigh,
+    outline = TeaOutline,
+    outlineVariant = TeaOutline,
+    error = StatusFail,
+    onError = TeaSurface,
+  )
+
+private val PixelBakeryPalette =
+  darkColorScheme(
+    primary = BakeryPrimary,
+    onPrimary = BakeryBg,
+    primaryContainer = BakeryPrimaryContainer,
+    onPrimaryContainer = BakeryPrimary,
+    secondary = BakerySecondary,
+    onSecondary = BakeryBg,
+    secondaryContainer = BakerySecondaryContainer,
+    onSecondaryContainer = BakerySecondary,
+    tertiary = BakeryTertiary,
+    onTertiary = BakeryBg,
+    tertiaryContainer = BakeryTertiaryContainer,
+    onTertiaryContainer = BakeryTextPrimary,
+    background = BakeryBg,
+    onBackground = BakeryTextPrimary,
+    surface = BakerySurface,
+    onSurface = BakeryTextPrimary,
+    surfaceVariant = BakerySurfaceVariant,
+    onSurfaceVariant = BakeryTextSecondary,
+    surfaceContainerLowest = BakeryBg,
+    surfaceContainerLow = BakerySurface,
+    surfaceContainer = BakerySurfaceVariant,
+    surfaceContainerHigh = BakerySurfaceHigh,
+    outline = BakeryOutline,
+    outlineVariant = BakeryOutline,
+    error = StatusFail,
+    onError = BakeryTextPrimary,
+  )
+
+private val StarlightCampfirePalette =
+  darkColorScheme(
+    primary = CampPrimary,
+    onPrimary = CampBg,
+    primaryContainer = CampPrimaryContainer,
+    onPrimaryContainer = CampPrimary,
+    secondary = CampSecondary,
+    onSecondary = CampBg,
+    secondaryContainer = CampSecondaryContainer,
+    onSecondaryContainer = CampSecondary,
+    tertiary = CampTertiary,
+    onTertiary = CampBg,
+    tertiaryContainer = CampTertiaryContainer,
+    onTertiaryContainer = CampTextPrimary,
+    background = CampBg,
+    onBackground = CampTextPrimary,
+    surface = CampSurface,
+    onSurface = CampTextPrimary,
+    surfaceVariant = CampSurfaceVariant,
+    onSurfaceVariant = CampTextSecondary,
+    surfaceContainerLowest = CampBg,
+    surfaceContainerLow = CampSurface,
+    surfaceContainer = CampSurfaceVariant,
+    surfaceContainerHigh = CampSurfaceHigh,
+    outline = CampOutline,
+    outlineVariant = CampOutline,
+    error = StatusFail,
+    onError = CampTextPrimary,
+  )
+
+private val SunnyPicnicPalette =
+  lightColorScheme(
+    primary = PicnicPrimary,
+    onPrimary = PicnicSurface,
+    primaryContainer = PicnicPrimaryContainer,
+    onPrimaryContainer = PicnicPrimary,
+    secondary = PicnicSecondary,
+    onSecondary = PicnicSurface,
+    secondaryContainer = PicnicSecondaryContainer,
+    onSecondaryContainer = PicnicSecondary,
+    tertiary = PicnicTertiary,
+    onTertiary = PicnicSurface,
+    tertiaryContainer = PicnicTertiaryContainer,
+    onTertiaryContainer = PicnicTertiary,
+    background = PicnicBg,
+    onBackground = PicnicTextPrimary,
+    surface = PicnicSurface,
+    onSurface = PicnicTextPrimary,
+    surfaceVariant = PicnicSurfaceVariant,
+    onSurfaceVariant = PicnicTextSecondary,
+    surfaceContainerLowest = PicnicSurface,
+    surfaceContainerLow = PicnicBg,
+    surfaceContainer = PicnicSurfaceVariant,
+    surfaceContainerHigh = PicnicSurfaceHigh,
+    outline = PicnicOutline,
+    outlineVariant = PicnicOutline,
+    error = StatusFail,
+    onError = PicnicSurface,
+  )
+
 fun colorSchemeForTheme(mode: AppThemeMode): ColorScheme =
   when (mode) {
     AppThemeMode.DARK -> DarkPalette
@@ -171,6 +291,10 @@ fun colorSchemeForTheme(mode: AppThemeMode): ColorScheme =
     AppThemeMode.DUCK_DETECTIVE -> DuckDetectivePalette
     AppThemeMode.PINK_PURPLE_FLOWER -> PinkPurpleFlowerPalette
     AppThemeMode.RAINY_FROG -> RainyFrogPalette
+    AppThemeMode.COZY_TEA_TIME -> CozyTeaTimePalette
+    AppThemeMode.PIXEL_BAKERY -> PixelBakeryPalette
+    AppThemeMode.STARLIGHT_CAMPFIRE -> StarlightCampfirePalette
+    AppThemeMode.SUNNY_PICNIC -> SunnyPicnicPalette
   }
 
 val SweetBytesShapes =
