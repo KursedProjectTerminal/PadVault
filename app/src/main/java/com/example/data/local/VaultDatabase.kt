@@ -6,8 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-  entities = [VaultEntryEntity::class, UserReviewEntity::class],
-  version = 2,
+  entities = [VaultEntryEntity::class, UserReviewEntity::class, CachedGameEntity::class],
+  version = 3,
   exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {

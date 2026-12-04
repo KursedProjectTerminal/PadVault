@@ -102,6 +102,7 @@ object CatalogFeedParsers {
     val infoPanelText = doc.select("div.game_info_panel_widget").text()
     val tagsText = doc.select("a.tag_button, div.game_tags").text()
     val fullText = "${stub.title} $pageDesc $infoPanelText $tagsText ${doc.select("a[href]").eachAttr("href").joinToString(" ")}"
+    val isPureGame = DiscoveryInference.isPureAndroidGameNotMod(stub.title, "$pageDesc $tagsText")
 
     val playUrl =
       doc.select("a[href*='play.google.com/store/apps/details']")
@@ -200,7 +201,7 @@ object CatalogFeedParsers {
             else listOf("Touch / D-Pad"),
         ),
       creatorImageUrls = allImages,
-      hasAndroidVersion = DiscoveryInference.isConfirmedAndroidRelease(fullText, explicitAndroidPlatform = true),
+      hasAndroidVersion = isPureGame && DiscoveryInference.isConfirmedAndroidRelease(fullText, explicitAndroidPlatform = true),
       supportedPlatforms = platforms,
       primarySource = primarySource,
       additionalSources = additional,
@@ -246,6 +247,7 @@ object CatalogFeedParsers {
         }
       val images = DiscoveryInference.filterCreatorImageUrls(listOf(iconUrl))
       val fullText = "$title $summary"
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, summary)) return@mapNotNull null
       val controller = DiscoveryInference.inferControllerSupport(fullText)
       LocalGame(
         id = "fdroid_$pkg",
@@ -309,6 +311,7 @@ object CatalogFeedParsers {
       doc.selectFirst("li#author a, a[href^='mailto:']")?.text()?.trim()?.ifBlank { null }
         ?: "F-Droid Contributor"
     val fullText = "$title $summary $description"
+    if (!DiscoveryInference.isPureAndroidGameNotMod(title, "$summary $description")) return null
 
     val iconUrl =
       doc.selectFirst("img.package-icon")?.absUrl("src")?.ifBlank {
@@ -435,11 +438,15 @@ object CatalogFeedParsers {
     )
   }
 
-  fun parsePlayStoreSearchPackageIds(html: String, limit: Int = 50): List<String> {
+  fun parsePlayStoreSearchPackageIds(html: String, limit: Int = 80): List<String> {
     return Regex("""/store/apps/details\?id=([a-zA-Z0-9_.]+)""")
       .findAll(html)
       .map { it.groupValues[1] }
-      .filter { pkg -> !pkg.startsWith("com.google.android.gms") && pkg.contains('.') }
+      .filter { pkg ->
+        pkg.contains('.') &&
+          !pkg.startsWith("com.google.android.gms") &&
+          !pkg.startsWith("com.android.vending")
+      }
       .distinct()
       .take(limit)
       .toList()
@@ -453,43 +460,57 @@ object CatalogFeedParsers {
       val href = anchor.attr("href")
       val pkg = Regex("""id=([a-zA-Z0-9_.]+)""").find(href)?.groupValues?.getOrNull(1)
         ?: return@forEach
-      if (!pkg.contains('.') || pkg.startsWith("com.google.android.gms") || !seen.add(pkg)) {
+      if (!pkg.contains('.') ||
+        pkg.startsWith("com.google.android.gms") ||
+        pkg.startsWith("com.android.vending") ||
+        !seen.add(pkg)
+      ) {
         return@forEach
       }
-      val container = anchor.parent() ?: anchor
+      val container = anchor.closest("div[role=listitem], div.ULeU3b, div.VfPpkd-WsjYwc, li") ?: anchor.parent() ?: anchor
       val imgUrls =
-        (anchor.select("img[src*='play-lh.googleusercontent.com']") +
-            container.select("img[src*='play-lh.googleusercontent.com']"))
-          .map { it.attr("src").trim() }
-          .filter { !it.contains("=s48") && !it.contains("=w48") }
+        (anchor.select("img[src*='play-lh.googleusercontent.com'], img[data-src*='play-lh.googleusercontent.com']") +
+            container.select("img[src*='play-lh.googleusercontent.com'], img[data-src*='play-lh.googleusercontent.com']"))
+          .map { it.attr("data-src").ifBlank { it.attr("src") }.trim() }
+          .filter { it.startsWith("http") && !it.contains("=s48") && !it.contains("=w48") }
       val creatorImages = DiscoveryInference.filterCreatorImageUrls(imgUrls)
 
       val rawText = anchor.text().trim().ifBlank { container.text().trim() }
       val title =
-        anchor.selectFirst("span.DdYX5, div.Epkrse, span[title]")?.text()?.trim()
+        anchor.selectFirst("span.DdYX5, div.Epkrse, span[title], div[title]")?.text()?.trim()
+          ?.ifBlank { anchor.attr("aria-label").trim() }
+          ?.ifBlank { anchor.attr("title").trim() }
           ?.ifBlank { null }
-          ?: rawText.lines().firstOrNull { it.length in 2..60 }?.trim()
+          ?: rawText.lines().firstOrNull { it.length in 2..64 }?.trim()
           ?: return@forEach
       if (title.equals("Install", ignoreCase = true) || title.length < 2) return@forEach
 
-      val fullText = "$title $rawText"
+      val fullText = "$title $rawText ${container.text()}"
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, fullText)) return@forEach
       val controller = DiscoveryInference.inferControllerSupport(fullText)
+      val dim = DiscoveryInference.inferDimension(fullText)
+      val isOnlineOnly = DiscoveryInference.inferIsOnlineOnly(fullText)
+      val isPixel = DiscoveryInference.inferPixelArt(fullText)
+      val priceCents = DiscoveryInference.parsePriceCents(rawText)
       results.add(
         LocalGame(
           id = "play_$pkg",
-          title = title.take(65),
+          title = title.take(68),
           developer = "Google Play Developer",
           isIndie = true,
           controllerSupport = controller,
-          isOfflinePlayable = !fullText.lowercase().contains("online"),
+          isOfflinePlayable = !isOnlineOnly,
           isCloudGame = false,
-          networkNote = "Google Play Store Release",
-          priceCents = DiscoveryInference.parsePriceCents(rawText),
+          networkNote =
+            if (isOnlineOnly) "Google Play Store (Online)"
+            else "Google Play Store Release",
+          priceCents = priceCents,
           genre = DiscoveryInference.inferGenre(fullText),
-          dimension = DiscoveryInference.inferDimension(fullText),
+          styles = DiscoveryInference.inferStyles(fullText, dim, isPixel, isOnlineOnly),
+          dimension = dim,
           screenOrientation = DiscoveryInference.inferOrientation(fullText),
           contentRating = DiscoveryInference.inferContentRating(fullText),
-          isPixelArt = DiscoveryInference.inferPixelArt(fullText),
+          isPixelArt = isPixel,
           rating = 4.4f,
           reviewCount = 1,
           releaseYear = 2026,
@@ -514,8 +535,12 @@ object CatalogFeedParsers {
           creatorImageUrls = creatorImages,
           primarySource = SourcePlatform.GOOGLE_PLAY,
           alsoOnGooglePlay = true,
-          paymentMethod = CreatorPaymentMethod.GOOGLE_PLAY_BILLING,
-          paymentSummary = "Google Play Store",
+          paymentMethod =
+            if (priceCents == 0) CreatorPaymentMethod.FREE_OPEN_SOURCE
+            else CreatorPaymentMethod.GOOGLE_PLAY_BILLING,
+          paymentSummary =
+            if (priceCents == 0) "Free • Google Play"
+            else "Google Play ($${priceCents / 100}.${"%02d".format(priceCents % 100)})",
           originCountry = "Global",
           regionCode = "GLOBAL",
           isRegionLocked = false,
@@ -573,6 +598,7 @@ object CatalogFeedParsers {
     val hasIap = lowerBody.contains("in-app purchases") || lowerBody.contains("offers in-app purchases")
     val isTeen = lowerBody.contains("teen") || lowerBody.contains("12+")
     val fullText = "$rawTitle $desc"
+    if (!DiscoveryInference.isPureAndroidGameNotMod(rawTitle, desc)) return null
 
     // Extract embedded review snippets if present in SSR HTML
     val reviews =
@@ -593,6 +619,8 @@ object CatalogFeedParsers {
 
     val controller = DiscoveryInference.inferControllerSupport(fullText)
     val dim = DiscoveryInference.inferDimension(fullText)
+    val isPixel = DiscoveryInference.inferPixelArt(fullText)
+    val isOnlineOnly = lowerBody.contains("requires internet") || DiscoveryInference.inferIsOnlineOnly(fullText)
     val (minRam, recRam, estStorage) = DiscoveryInference.estimateRamAndStorage(fullText, dim, 320)
     return LocalGame(
       id = "play_$pkg",
@@ -600,15 +628,16 @@ object CatalogFeedParsers {
       developer = developer,
       isIndie = lowerBody.contains("indie") || !hasAds,
       controllerSupport = controller,
-      isOfflinePlayable = !lowerBody.contains("requires internet") && !lowerBody.contains("online"),
+      isOfflinePlayable = !isOnlineOnly,
       isCloudGame = false,
-      networkNote = "Google Play Store Release",
+      networkNote = if (isOnlineOnly) "Google Play Store (Online)" else "Google Play Store Release",
       priceCents = priceCents,
       genre = DiscoveryInference.inferGenre(fullText),
+      styles = DiscoveryInference.inferStyles(fullText, dim, isPixel, isOnlineOnly),
       dimension = dim,
       screenOrientation = DiscoveryInference.inferOrientation(fullText),
       contentRating = if (isTeen) ContentRating.TEEN_PG13 else ContentRating.EVERYONE,
-      isPixelArt = DiscoveryInference.inferPixelArt(fullText),
+      isPixelArt = isPixel,
       hasGacha = lowerBody.contains("gacha") || lowerBody.contains("summon"),
       hasInAppPurchases = hasIap,
       hasAds = hasAds,
@@ -996,6 +1025,7 @@ object CatalogFeedParsers {
 
       val fullText = "$name $desc"
       if (!DiscoveryInference.isConfirmedAndroidRelease(fullText)) continue
+      if (!DiscoveryInference.isPureAndroidGameNotMod(name, desc, requirePositiveGameSignal = true)) continue
       val images = DiscoveryInference.filterCreatorImageUrls(listOfNotNull(avatarUrl))
       val dim = DiscoveryInference.inferDimension(fullText)
       val (minRam, recRam, estStorage) = DiscoveryInference.estimateRamAndStorage(fullText, dim, 65)
@@ -1067,6 +1097,7 @@ object CatalogFeedParsers {
 
       val fullText = "$name $desc"
       if (!DiscoveryInference.isConfirmedAndroidRelease(fullText)) continue
+      if (!DiscoveryInference.isPureAndroidGameNotMod(name, desc, requirePositiveGameSignal = true)) continue
       val dim = DiscoveryInference.inferDimension(fullText)
       val (minRam, recRam, estStorage) = DiscoveryInference.estimateRamAndStorage(fullText, dim, 48)
       val platforms = DiscoveryInference.extractSupportedPlatforms(fullText, includeAndroidDefault = true)
@@ -1183,6 +1214,7 @@ object CatalogFeedParsers {
         }
       val images = DiscoveryInference.filterCreatorImageUrls(listOf(imgUrl))
       val fullText = "$title $desc"
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, desc)) return@forEach
       val controller = DiscoveryInference.inferControllerSupport(fullText)
       out.add(
         LocalGame(
@@ -1249,6 +1281,7 @@ object CatalogFeedParsers {
       val downloads = doc.numInt("downloads", 1)
       val fullText = "$title $desc"
       if (!DiscoveryInference.isConfirmedAndroidRelease(fullText)) continue
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, desc, requirePositiveGameSignal = true)) continue
       val thumb = "https://archive.org/services/img/$identifier"
       val images = DiscoveryInference.filterCreatorImageUrls(listOf(thumb))
       val controller = DiscoveryInference.inferControllerSupport(fullText)
@@ -1506,6 +1539,7 @@ object CatalogFeedParsers {
       if (!DiscoveryInference.isConfirmedAndroidRelease(fullText, explicitAndroidPlatform = explicitAndroidFeed)) {
         continue
       }
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, category)) continue
       val controller = DiscoveryInference.inferControllerSupport(fullText)
       val dim = DiscoveryInference.inferDimension(fullText)
       val (minRam, recRam, estStorage) = DiscoveryInference.estimateRamAndStorage(fullText, dim, 140)

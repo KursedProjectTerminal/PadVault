@@ -11,6 +11,12 @@ import com.example.model.ScreenOrientationMode
 import com.example.model.SourcePlatform
 import org.jsoup.Jsoup
 
+data class GitHubApkAsset(
+  val name: String,
+  val downloadUrl: String,
+  val sizeBytes: Long = 0L,
+)
+
 object DiscoveryInference {
 
   private val IGNORED_IMAGE_PATTERNS =
@@ -25,6 +31,7 @@ object DiscoveryInference {
       "actions/workflows",
       "buymeacoffee.com/assets",
       "ko-fi.com/img/githubbutton",
+      "opengraph.githubassets.com",
       "favicon",
       "pixel.gif",
       "1x1",
@@ -33,6 +40,127 @@ object DiscoveryInference {
       "emoji",
       "ic_repo_app_default",
     )
+
+  private val NON_GAME_OR_MOD_PATTERNS =
+    listOf(
+      Regex("""(?<!no\s)(?<!without\s)\bmod\b"""),
+      Regex("""(?<!no\s)(?<!without\s)\bmods\b"""),
+      Regex("""\bmod[\s_-]*menu\b"""),
+      Regex("""\bmod[\s_-]*apk\b"""),
+      Regex("""\bapk[\s_-]*mod\b"""),
+      Regex("""\bmodded\b"""),
+      Regex("""\bmodding\b"""),
+      Regex("""\bmod[\s_-]*(?:loader|pack|manager|installer)\b"""),
+      Regex("""\bmodpack\b"""),
+      Regex("""\b(?:forge|fabric|neoforge|quilt)\s+mod\b"""),
+      Regex("""\b(?:mcpe|minecraft|roblox|gta|stardew|terraria|genshin|pubg|free\s*fire|mobile\s*legends)\s+(?:mods?|addons?|scripts?|cheats?|hack)\b"""),
+      Regex("""\b(?:mods?|addons?|cheats?|hacks?|patcher|trainer|save[\s_-]*editor|companion|walkthrough|wiki)\s+for\b"""),
+      Regex("""\b(?:cheats?|cheat[\s_-]*engine|aimbot|wallhack|esp[\s_-]*hack|hack[\s_-]*client|god[\s_-]*mode|lucky[\s_-]*patcher|gameguardian|loli[\s_-]*patcher)\b"""),
+      Regex("""\b(?:unlimited\s+(?:money|coins|gems|gold|diamonds)|unlock\s+all|mega\s+mod|anti[\s_-]*ban)\b"""),
+      Regex("""\b(?:texture|resource|shader|skin|data|behavior)[\s_-]*pack\b"""),
+      Regex("""\b(?:auto[\s_-]*clicker|gfx[\s_-]*tool|apk[\s_-]*injector|xposed|lsposed|magisk|frida|apktool|smali|decompiler)\b"""),
+      Regex("""\b(?:companion\s+app|unofficial\s+companion|strategy\s+guide|game[\s_-]*wiki|deck[\s_-]*tracker)\b"""),
+      Regex("""\b(?:rom[\s_-]*hack|romhack)\b"""),
+      Regex("""(?<!no\s)(?<!not\s+an\s)\b(?:android|nes|snes|gba|gbc|nds|3ds|psp|ps1|ps2|n64|gamecube|wii|switch|mame|console)\s+emulator\b"""),
+      Regex("""\b(?:game[\s_-]*engine|game[\s_-]*framework|boilerplate|starter[\s_-]*template|project[\s_-]*template|sample[\s_-]*project|awesome-[a-z-]+)\b"""),
+    )
+
+  private val POSITIVE_GAME_SIGNAL_REGEX =
+    Regex(
+      """\b(?:android[-_\s]?game|video[-_\s]?game|indie[-_\s]?game|mobile[-_\s]?game|games?|roguelike|roguelite|metroidvania|rpg|jrpg|platformer|puzzle|shooter|shmup|bullet[-_\s]?hell|racing|strategy|arcade|adventure|survival|rhythm|fighting|brawler|card[-_\s]?game|deckbuilder|tower[-_\s]?defense|dungeon[-_\s]?crawler|sandbox|tetris|chess|sudoku|solitaire|minesweeper|snake|2048|mahjong|nonogram|pixel[-_\s]?art|libgdx|godot)\b"""
+    )
+
+  private val MOD_APK_FILENAME_REGEX =
+    Regex("""(?:^|[^a-z])(?:mod|modded|modmenu|cheat|hack|trainer|patcher|unlocked|bypass)(?:[^a-z]|$)""", RegexOption.IGNORE_CASE)
+
+  fun isCleanGameApkFileName(fileName: String): Boolean {
+    val clean = fileName.trim()
+    return clean.endsWith(".apk", ignoreCase = true) &&
+      !MOD_APK_FILENAME_REGEX.containsMatchIn(clean)
+  }
+
+  fun isPureAndroidGameNotMod(
+    title: String,
+    bodyText: String = "",
+    topics: List<String> = emptyList(),
+    requirePositiveGameSignal: Boolean = false,
+  ): Boolean {
+    val cleanTitle = title.trim()
+    if (cleanTitle.length < 2) return false
+    val combined = "$cleanTitle $bodyText ${topics.joinToString(" ")}".lowercase()
+    if (!isPolicyCompliantPg13(combined)) return false
+    if (NON_GAME_OR_MOD_PATTERNS.any { it.containsMatchIn(combined) }) {
+      return false
+    }
+    if (requirePositiveGameSignal && !POSITIVE_GAME_SIGNAL_REGEX.containsMatchIn(combined)) {
+      return false
+    }
+    return true
+  }
+
+  fun extractGitHubApkAssetsFromHtml(
+    html: String,
+    baseUrl: String = "https://github.com",
+  ): List<GitHubApkAsset> {
+    if (html.isBlank()) return emptyList()
+    val doc = Jsoup.parse(html, baseUrl)
+    val candidates = mutableListOf<GitHubApkAsset>()
+    val seenUrls = mutableSetOf<String>()
+
+    doc.select("a[href]").forEach { anchor ->
+      val href = anchor.attr("abs:href").ifBlank { resolveUrl(anchor.attr("href"), baseUrl) }.trim()
+      val pathOnly = href.substringBefore('?').substringBefore('#')
+      if (!pathOnly.endsWith(".apk", ignoreCase = true)) return@forEach
+      if (!pathOnly.contains("/releases/download/", ignoreCase = true)) return@forEach
+      if (!seenUrls.add(href)) return@forEach
+
+      val fileName = pathOnly.substringAfterLast('/').ifBlank { anchor.text().trim() }
+      if (!isCleanGameApkFileName(fileName)) return@forEach
+
+      val rowText = anchor.closest("li, div.Box-row, tr")?.text().orEmpty()
+      val sizeMbMatch = Regex("""(\d+(?:\.\d+)?)\s*(MB|MiB|KB|KiB)""", RegexOption.IGNORE_CASE).find(rowText)
+      val sizeBytes =
+        sizeMbMatch?.let { m ->
+          val num = m.groupValues[1].toDoubleOrNull() ?: 0.0
+          val unit = m.groupValues[2].lowercase()
+          if (unit.startsWith("m")) (num * 1024.0 * 1024.0).toLong() else (num * 1024.0).toLong()
+        } ?: 0L
+
+      candidates.add(GitHubApkAsset(name = fileName, downloadUrl = href, sizeBytes = sizeBytes))
+    }
+
+    return candidates.sortedByDescending { asset ->
+      val lower = asset.name.lowercase()
+      var score = 0
+      if (lower.contains("release") || lower.contains("signed")) score += 4
+      if (lower.contains("universal") || lower.contains("all")) score += 3
+      if (lower.contains("arm64") || lower.contains("v8a")) score += 2
+      if (!lower.contains("debug") && !lower.contains("unsigned")) score += 2
+      if (asset.sizeBytes > 0L) score += 1
+      score
+    }
+  }
+
+  fun extractGitHubExpandedAssetsUrls(html: String, baseUrl: String = "https://github.com"): List<String> {
+    if (html.isBlank()) return emptyList()
+    val doc = Jsoup.parse(html, baseUrl)
+    return doc.select("include-fragment[src*='expanded_assets'], turbo-frame[src*='expanded_assets']")
+      .mapNotNull { el ->
+        el.attr("abs:src").ifBlank { resolveUrl(el.attr("src"), baseUrl) }.takeIf { it.startsWith("http") }
+      }
+      .distinct()
+  }
+
+  fun extractOpenGraphImage(html: String): String? {
+    if (html.isBlank()) return null
+    val doc = Jsoup.parse(html)
+    val candidates =
+      listOfNotNull(
+        doc.selectFirst("meta[property=og:image]")?.attr("content")?.trim(),
+        doc.selectFirst("meta[name=twitter:image]")?.attr("content")?.trim(),
+      )
+    return filterCreatorImageUrls(candidates).firstOrNull()
+  }
 
   fun filterCreatorImageUrls(rawUrls: Iterable<String>): List<String> {
     return rawUrls
@@ -60,7 +188,7 @@ object DiscoveryInference {
       found.add(resolveUrl(match.groupValues[1], rawBaseUrl))
     }
 
-    // HTML <img src="...">
+    // HTML <img src="..."> or <source srcset="...">
     runCatching {
       val doc = Jsoup.parseBodyFragment(markdownOrHtml)
       doc.select("img[src]").forEach { img ->
@@ -525,6 +653,13 @@ object DiscoveryInference {
       lower.contains("uptodown.com") ||
       lower.contains("qoo-app.com") ||
       lower.contains("apkpure.com") ||
+      lower.contains("aptoide.com") ||
+      lower.contains("appbrain.com") ||
+      lower.contains("apkcombo.com") ||
+      lower.contains("apkmirror.com") ||
+      lower.contains("indiedb.com/platforms/android") ||
+      lower.contains("pocketgamer.com") ||
+      lower.contains("droidgamers.com") ||
       lower.contains("f-droid") ||
       lower.contains("fdroid") ||
       lower.contains("izzyondroid")

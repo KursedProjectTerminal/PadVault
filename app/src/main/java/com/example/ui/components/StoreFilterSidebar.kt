@@ -20,12 +20,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -46,10 +55,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.PersonalizationSettings
+import com.example.download.DownloadDestination
+import com.example.hardware.DeviceHardwareProfile
 import com.example.model.AdsFilter
+import com.example.model.AppThemeMode
 import com.example.model.ContentRatingFilter
 import com.example.model.ControllerFilter
 import com.example.model.DimensionFilter
@@ -64,9 +79,11 @@ import com.example.model.PictureFilter
 import com.example.model.PixelArtFilter
 import com.example.model.PlayStoreFilter
 import com.example.model.PriceFilter
+import com.example.model.SortOption
 import com.example.model.SourcePlatform
 import com.example.model.SpecIntensityFilter
 import com.example.model.StorageSizeFilter
+import com.example.ui.LiveDiscoveryState
 import com.example.ui.PRICE_RANGE_MAX_DOLLARS
 import com.example.ui.StoreFilterState
 import kotlin.math.roundToInt
@@ -81,8 +98,19 @@ import kotlin.math.roundToInt
 fun StoreFilterSidebar(
   filters: StoreFilterState,
   activeFilterCount: Int,
+  themeMode: AppThemeMode,
+  deviceProfile: DeviceHardwareProfile?,
+  personalization: PersonalizationSettings,
+  liveDiscoveryState: LiveDiscoveryState,
+  downloadDestination: DownloadDestination,
   includeCloudGames: Boolean,
   includeOnlineGames: Boolean,
+  onSyncLiveGames: () -> Unit,
+  onChooseDownloadFolder: () -> Unit,
+  onOpenThemeStudio: () -> Unit,
+  onOpenPersonalization: () -> Unit,
+  onOpenSpecsLab: () -> Unit,
+  onOpenAddCustomGame: () -> Unit,
   onToggleIncludeCloudGames: () -> Unit,
   onToggleIncludeOnlineGames: () -> Unit,
   onToggleOfflineOnly: () -> Unit,
@@ -108,6 +136,7 @@ fun StoreFilterSidebar(
   onToggleGenre: (GameGenre) -> Unit,
   onToggleStyle: (GameStyle) -> Unit,
   onToggleLanguage: (GameLanguage) -> Unit,
+  onSelectSort: (SortOption) -> Unit,
   onClearFilters: () -> Unit,
   onCollapse: () -> Unit,
   modifier: Modifier = Modifier,
@@ -140,13 +169,13 @@ fun StoreFilterSidebar(
             modifier = Modifier.size(18.dp),
           )
           Text(
-            text = if (activeFilterCount > 0) "Filters ($activeFilterCount)" else "Filters",
+            text = if (activeFilterCount > 0) "Filters & Config ($activeFilterCount)" else "Filters & Config",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
           )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-          if (activeFilterCount > 0) {
+          if (activeFilterCount > 0 || filters.sortOption != SortOption.PRIORITY) {
             TextButton(
               onClick = onClearFilters,
               modifier = Modifier.testTag("sidebar_reset_filters_button"),
@@ -173,6 +202,115 @@ fun StoreFilterSidebar(
         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        // 0. Store & Device Configuration (moved from main page for a clean storefront)
+        SidebarCollapsibleSection(
+          title = "Store & App Config",
+          initiallyExpanded = true,
+        ) {
+          val liveStatusSubtitle =
+            when (liveDiscoveryState) {
+              is LiveDiscoveryState.Loading ->
+                if (liveDiscoveryState.discoveredSoFar > 0) {
+                  "Scanning (${liveDiscoveryState.discoveredSoFar} found)…"
+                } else {
+                  "Scanning web sources…"
+                }
+              is LiveDiscoveryState.Ready ->
+                "${liveDiscoveryState.syncedCount} synced across ${liveDiscoveryState.sourceNames.size} hubs"
+              is LiveDiscoveryState.Error -> "Tap to retry web scan"
+              LiveDiscoveryState.Idle -> "Tap to scan creator hubs"
+            }
+
+          SidebarConfigRow(
+            icon = Icons.Rounded.Refresh,
+            title = "Live Web Discovery",
+            subtitle = liveStatusSubtitle,
+            isLoading = liveDiscoveryState is LiveDiscoveryState.Loading,
+            onClick = onSyncLiveGames,
+            testTagName = "sync_live_sources_button",
+          )
+
+          SidebarConfigRow(
+            icon = Icons.Rounded.Add,
+            title = "Add Custom Android Game",
+            subtitle = "Add indie APK or storefront link",
+            onClick = onOpenAddCustomGame,
+            testTagName = "store_add_custom_game_button",
+          )
+
+          SidebarConfigRow(
+            icon = Icons.Rounded.FolderOpen,
+            title = "Download Folder",
+            subtitle = downloadDestination.displayLabel,
+            onClick = onChooseDownloadFolder,
+            testTagName = "choose_download_folder_button",
+          )
+
+          SidebarConfigRow(
+            icon = Icons.Rounded.Palette,
+            title = "Themes & Pixel Sprites",
+            subtitle =
+              "${themeMode.label} • Sprites ${if (personalization.enablePixelSprites) "On" else "Off"}",
+            onClick = onOpenThemeStudio,
+            testTagName = "open_theme_studio_button",
+          )
+
+          SidebarConfigRow(
+            icon = Icons.Rounded.AutoAwesome,
+            title = "Sweet Picks & Play Data",
+            subtitle =
+              "${if (personalization.usePhoneSpecsForRecs) "Specs On" else "Specs Off"} • ${if (personalization.includeGooglePlayData) "Play Linked" else "Play Off"}",
+            onClick = onOpenPersonalization,
+            testTagName = "configure_recommendations_button",
+          )
+
+          val padCount = deviceProfile?.connectedControllers?.size ?: 0
+          SidebarConfigRow(
+            icon = Icons.Rounded.SportsEsports,
+            title = "Hardware & Gamepad Lab",
+            subtitle =
+              if (padCount > 0) "$padCount connected pad(s) • ${deviceProfile?.formattedRam ?: ""}"
+              else "No paired pad • ${deviceProfile?.formattedRam ?: "Inspect device"}",
+            onClick = onOpenSpecsLab,
+            testTagName = "header_pad_status_pill",
+          )
+        }
+
+        HorizontalDivider(color = cs.outline.copy(alpha = 0.6f))
+
+        // 0b. Sort Order
+        SidebarCollapsibleSection(
+          title = "Sort Games By",
+          badgeText = filters.sortOption.label,
+          initiallyExpanded = false,
+        ) {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            SortOption.entries.forEach { option ->
+              FilterChip(
+                selected = filters.sortOption == option,
+                onClick = { onSelectSort(option) },
+                leadingIcon =
+                  if (filters.sortOption == option) {
+                    {
+                      Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Sort,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                      )
+                    }
+                  } else null,
+                modifier = Modifier.testTag("sidebar_sort_${option.name.lowercase()}"),
+                label = { Text(option.label, style = MaterialTheme.typography.labelSmall) },
+              )
+            }
+          }
+        }
+
+        HorizontalDivider(color = cs.outline.copy(alpha = 0.6f))
+
         // 1. Price Range Bar (Interactive RangeSlider)
         SidebarCollapsibleSection(
           title = "Price Range",
@@ -624,3 +762,68 @@ private fun formatPriceRangeBadge(minDollars: Int, maxDollars: Int): String =
     minDollars == 0 -> "Free–$$maxDollars"
     else -> "$$minDollars–$$maxDollars"
   }
+
+@Composable
+private fun SidebarConfigRow(
+  icon: ImageVector,
+  title: String,
+  subtitle: String,
+  onClick: () -> Unit,
+  testTagName: String,
+  isLoading: Boolean = false,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    shape = RoundedCornerShape(12.dp),
+    color = cs.surfaceVariant.copy(alpha = 0.72f),
+    border = BorderStroke(1.dp, cs.outline.copy(alpha = 0.8f)),
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .clickable(onClick = onClick)
+        .testTag(testTagName),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      if (isLoading) {
+        CircularProgressIndicator(
+          modifier = Modifier.size(18.dp),
+          strokeWidth = 2.dp,
+          color = cs.primary,
+        )
+      } else {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = cs.primary,
+          modifier = Modifier.size(18.dp),
+        )
+      }
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.labelLarge,
+          color = cs.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = cs.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+      Icon(
+        imageVector = Icons.Rounded.ChevronRight,
+        contentDescription = null,
+        tint = cs.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+      )
+    }
+  }
+}

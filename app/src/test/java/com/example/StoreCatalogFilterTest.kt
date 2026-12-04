@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.GameSerialization
 import com.example.data.PersonalizationPreferences
 import com.example.data.PersonalizationSettings
 import com.example.hardware.ConnectedController
@@ -33,14 +34,18 @@ import com.example.model.SpecIntensityFilter
 import com.example.model.StorageSizeFilter
 import com.example.network.CatalogFeedParsers
 import com.example.network.DiscoveryInference
+import com.example.network.ExtraHubParsers
 import com.example.network.MobileHubParsers
 import com.example.ui.PRICE_RANGE_MAX_DOLLARS
+import com.example.ui.PadVaultUiState
 import com.example.ui.PadVaultViewModel
 import com.example.ui.StoreFilterState
 import com.example.ui.theme.colorSchemeForTheme
+import com.example.util.AndroidSystemLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -1145,5 +1150,437 @@ class StoreCatalogFilterTest {
       assertTrue("Sprite license must certify Non-AI for $mode", mode.spriteLicense.contains("Non-AI"))
       assertNotNull(colorSchemeForTheme(mode))
     }
+  }
+
+  @Test
+  fun gameSerializationRoundTripsAndroidGameAndRejectsNonAndroidOrInvalidJson() {
+    val original =
+      testFixtures.first().copy(
+        id = "cache-test-01",
+        title = "Cozy Tea Dungeon",
+        isOfflinePlayable = true,
+        controllerSupport = ControllerSupport.FULL_BLUETOOTH,
+        genre = GameGenre.ROGUELIKE,
+        styles = setOf(GameStyle.PIXEL_ART, GameStyle.COZY_CHILL),
+        supportedLanguages = setOf(GameLanguage.ENGLISH, GameLanguage.JAPANESE),
+        primarySource = SourcePlatform.ITCH_IO,
+      )
+    val json = GameSerialization.toJson(original)
+    val decoded: LocalGame? = GameSerialization.fromJson(json)
+    assertNotNull(decoded)
+    assertEquals(original.id, decoded?.id)
+    assertEquals(original.title, decoded?.title)
+    assertEquals(original.genre, decoded?.genre)
+    assertEquals(original.effectiveStyles, decoded?.effectiveStyles)
+    assertEquals(original.effectiveLanguages, decoded?.effectiveLanguages)
+    assertEquals(original.specs.minRamGb, decoded?.specs?.minRamGb)
+    assertEquals(original.primarySource, decoded?.primarySource)
+
+    val nonAndroid = original.copy(hasAndroidVersion = false)
+    assertNull(GameSerialization.fromJson(GameSerialization.toJson(nonAndroid)))
+    assertNull(GameSerialization.fromJson("{not-valid-json"))
+  }
+
+  @Test
+  fun createCustomAndroidGameHandlesDirectApkAndOnlineStorefrontLinks() {
+    val offlineApk =
+      PadVaultViewModel.createCustomAndroidGame(
+        title = "Pocket Baker Quest",
+        developer = "Mochi Byte Studio",
+        creatorUrl = "https://example.org/releases/pocket-baker-v1.apk",
+        genre = GameGenre.PLATFORMER,
+        style = GameStyle.PIXEL_ART,
+        language = GameLanguage.ENGLISH,
+        source = SourcePlatform.ITCH_IO,
+        controllerSupport = ControllerSupport.FULL_BLUETOOTH,
+        isOfflinePlayable = true,
+        priceDollarsText = "0",
+        minRamGb = 2,
+        storageMb = 180,
+      )
+    assertTrue(offlineApk.hasAndroidVersion)
+    assertTrue(offlineApk.isOfflinePlayable)
+    assertEquals("https://example.org/releases/pocket-baker-v1.apk", offlineApk.downloadAssetUrl)
+    assertEquals("pocket-baker-v1.apk", offlineApk.downloadFileName)
+    assertEquals(0, offlineApk.priceCents)
+    assertEquals(2, offlineApk.specs.minRamGb)
+    assertEquals(180, offlineApk.specs.storageMb)
+
+    val epicOnline =
+      PadVaultViewModel.createCustomAndroidGame(
+        title = "Starlight Arena Mobile",
+        developer = "Nova Dev",
+        creatorUrl = "https://store.epicgames.com/p/starlight-arena",
+        genre = GameGenre.ACTION,
+        style = GameStyle.STYLIZED_3D,
+        language = GameLanguage.JAPANESE,
+        source = SourcePlatform.EPIC_GAMES,
+        controllerSupport = ControllerSupport.PARTIAL_CONTROLLER,
+        isOfflinePlayable = false,
+        priceDollarsText = "4.99",
+        minRamGb = 4,
+        storageMb = 950,
+      )
+    assertTrue(epicOnline.isOnlineOnly)
+    assertNull(epicOnline.downloadAssetUrl)
+    assertEquals(499, epicOnline.priceCents)
+    assertEquals(CreatorPaymentMethod.EPIC_GAMES_STORE, epicOnline.paymentMethod)
+    assertTrue(epicOnline.supportedLanguages.contains(GameLanguage.JAPANESE))
+  }
+
+  @Test
+  fun shareGameDetailsTextIncludesTitleSpecsOfflineStatusAndLinks() {
+    val game =
+      testFixtures.first().copy(
+        id = "share-01",
+        title = "Lantern Hollow",
+        isOfflinePlayable = true,
+        controllerSupport = ControllerSupport.FULL_BLUETOOTH,
+        genre = GameGenre.METROIDVANIA,
+        primarySource = SourcePlatform.TAPTAP,
+        playStoreUrl = "https://play.google.com/store/apps/details?id=com.example.lantern",
+      )
+    val text = AndroidSystemLinks.buildShareText(game)
+    assertTrue(text.contains("Lantern Hollow"))
+    assertTrue(text.contains("Specs:"))
+    assertTrue(text.contains("Offline Playable"))
+    assertTrue(text.contains("TapTap"))
+    assertTrue(text.contains("https://play.google.com/store/apps/details?id=com.example.lantern"))
+  }
+
+  @Test
+  fun selectingGooglePlay_includesAllPlayStoreGamesEvenOnlineOnesUnlessOfflineOnlyIsActive() {
+    val offlinePlay =
+      testFixtures.first { it.id == "t1" }.copy(
+        id = "gp_offline",
+        isOfflinePlayable = true,
+        primarySource = SourcePlatform.GOOGLE_PLAY,
+        alsoOnGooglePlay = true,
+      )
+    val onlinePlay =
+      testFixtures.first { it.id == "t2" }.copy(
+        id = "gp_online",
+        isOfflinePlayable = false,
+        isCloudGame = false,
+        primarySource = SourcePlatform.GOOGLE_PLAY,
+        alsoOnGooglePlay = true,
+      )
+    val crossLinkedPlay =
+      testFixtures.first { it.id == "t3" }.copy(
+        id = "gp_crosslinked",
+        isOfflinePlayable = false,
+        isCloudGame = false,
+        primarySource = SourcePlatform.APPBRAIN,
+        additionalSources = emptySet(),
+        alsoOnGooglePlay = false,
+        playStoreUrl = "https://play.google.com/store/apps/details?id=com.example.crosslinked",
+      )
+    val nonPlayOnline =
+      testFixtures.first { it.id == "t3" }.copy(
+        id = "non_play_online",
+        isOfflinePlayable = false,
+        isCloudGame = false,
+        primarySource = SourcePlatform.TAPTAP,
+        alsoOnGooglePlay = false,
+        playStoreUrl = null,
+      )
+    val pool = listOf(offlinePlay, onlinePlay, crossLinkedPlay, nonPlayOnline)
+
+    // With default source (no Play filter) & includeOnlineGames = false, only offlinePlay shows
+    val defaultFiltered =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(),
+        includeOnlineGames = false,
+      )
+    assertEquals(listOf("gp_offline"), defaultFiltered.map { it.id })
+
+    // Selecting Google Play source shows ALL Play Store titles (offline, online, and playStoreUrl-linked)
+    val playSourceSelected =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(selectedSource = SourcePlatform.GOOGLE_PLAY),
+        includeOnlineGames = false,
+      )
+    assertEquals(
+      setOf("gp_offline", "gp_online", "gp_crosslinked"),
+      playSourceSelected.map { it.id }.toSet(),
+    )
+
+    // Selecting PlayStoreFilter.ON_GOOGLE_PLAY also shows ALL Play Store titles
+    val playFilterSelected =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(playStoreFilter = PlayStoreFilter.ON_GOOGLE_PLAY),
+        includeOnlineGames = false,
+      )
+    assertEquals(
+      setOf("gp_offline", "gp_online", "gp_crosslinked"),
+      playFilterSelected.map { it.id }.toSet(),
+    )
+
+    // Explicit offlineOnly toggle still restricts to offline even with Google Play selected
+    val playPlusOfflineOnly =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = pool,
+        filters = StoreFilterState(selectedSource = SourcePlatform.GOOGLE_PLAY, offlineOnly = true),
+        includeOnlineGames = false,
+      )
+    assertEquals(listOf("gp_offline"), playPlusOfflineOnly.map { it.id })
+  }
+
+  @Test
+  fun extraHubParsers_parseNewAndroidSitesAndEnforcePg13AndPlayLinks() {
+    val itchHtml =
+      """
+      <div class="game_cell">
+        <a class="title game_link" href="https://bakerydev.itch.io/sugar-knights">Sugar Knights</a>
+        <div class="game_author"><a href="https://bakerydev.itch.io">Bakery Dev</a></div>
+        <div class="game_text">Offline Android pixel platformer with controller support.</div>
+        <div class="game_genre">Platformer</div>
+        <div class="price_value">$2.99</div>
+        <img data-lazy_src="https://img.itch.zone/sugarknights.png" />
+      </div>
+      """.trimIndent()
+    val itchGames = ExtraHubParsers.parseItchBrowseHtml(itchHtml)
+    assertEquals(1, itchGames.size)
+    assertEquals(SourcePlatform.ITCH_IO, itchGames.first().primarySource)
+    assertEquals(299, itchGames.first().priceCents)
+
+    val aptoideJson =
+      """
+      {
+        "datalist": {
+          "list": [
+            {
+              "package": "com.indie.teaquest",
+              "name": "Tea Quest RPG",
+              "uname": "tea-quest-rpg",
+              "size": 104857600,
+              "developer": { "name": "Cozy Leaf Studio" },
+              "icon": "https://pool.img.aptoide.com/teaquest/icon.png",
+              "stats": { "downloads": 1200, "rating": { "avg": 4.7 } }
+            }
+          ]
+        }
+      }
+      """.trimIndent()
+    val aptoideGames = ExtraHubParsers.parseAptoideListJson(aptoideJson)
+    assertEquals(1, aptoideGames.size)
+    assertEquals(SourcePlatform.APTOIDE, aptoideGames.first().primarySource)
+    assertTrue(aptoideGames.first().isOnGooglePlay)
+
+    val appBrainHtml =
+      """
+      <div class="browse-app">
+        <a href="/app/pixel-dungeon/com.watabou.pixeldungeon">
+          <img src="https://cdn.appbrain.com/pd.png" />
+          <div class="browse-app-title">Pixel Dungeon</div>
+        </a>
+        <span>Offline roguelike adventure</span>
+      </div>
+      """.trimIndent()
+    val appBrainGames = ExtraHubParsers.parseAppBrainHtml(appBrainHtml, categoryHint = "roguelike")
+    assertEquals(1, appBrainGames.size)
+    assertEquals(SourcePlatform.APPBRAIN, appBrainGames.first().primarySource)
+    assertTrue(appBrainGames.first().isOnGooglePlay)
+    assertEquals(
+      "https://play.google.com/store/apps/details?id=com.watabou.pixeldungeon",
+      appBrainGames.first().playStoreUrl,
+    )
+
+    val apkComboHtml =
+      """
+      <a class="l_item" href="/cozy-kart/com.indie.cozykart/" title="Cozy Kart">
+        <img src="https://cdn.apkcombo.com/cozykart.png" />
+        <span class="name">Cozy Kart</span>
+        <span>Arcade racing game</span>
+      </a>
+      """.trimIndent()
+    val apkComboGames = ExtraHubParsers.parseApkComboHtml(apkComboHtml, categoryHint = "racing")
+    assertEquals(1, apkComboGames.size)
+    assertEquals(SourcePlatform.APKCOMBO, apkComboGames.first().primarySource)
+    assertTrue(apkComboGames.first().isOnGooglePlay)
+
+    val apkMirrorHtml =
+      """
+      <div class="appRow">
+        <a class="fontBlack" href="/apk/indie-studio/drift-pad/drift-pad-1-0-release/">Drift Pad</a>
+        <a class="byDeveloper" href="/apk/indie-studio/">Indie Studio</a>
+      </div>
+      """.trimIndent()
+    val apkMirrorGames = ExtraHubParsers.parseApkMirrorHtml(apkMirrorHtml)
+    assertEquals(1, apkMirrorGames.size)
+    assertEquals(SourcePlatform.APKMIRROR, apkMirrorGames.first().primarySource)
+
+    val indieDbHtml =
+      """
+      <div class="row rowcontent">
+        <h4><a href="/games/lantern-rogue">Lantern Rogue</a></h4>
+        <p>Pixel art roguelike for Android with Bluetooth controller support.</p>
+      </div>
+      """.trimIndent()
+    val indieDbGames = ExtraHubParsers.parseIndieDbAndroidHtml(indieDbHtml)
+    assertEquals(1, indieDbGames.size)
+    assertEquals(SourcePlatform.INDIEDB, indieDbGames.first().primarySource)
+
+    val pocketGamerHtml =
+      """
+      <article class="game">
+        <a href="/games/081234/starlit-metroid/">
+          <h3>Starlit Metroid</h3>
+        </a>
+        <span>Offline Android metroidvania action</span>
+      </article>
+      """.trimIndent()
+    val pgGames = ExtraHubParsers.parsePocketGamerHtml(pocketGamerHtml)
+    assertEquals(1, pgGames.size)
+    assertEquals(SourcePlatform.POCKET_GAMER, pgGames.first().primarySource)
+
+    val droidGamersHtml =
+      """
+      <article>
+        <h2><a href="https://www.droidgamers.com/news/pocket-brawler-android/">Pocket Brawler Launches on Android</a></h2>
+        <p>Cozy indie fighting game <a href="https://play.google.com/store/apps/details?id=com.indie.pocketbrawler">Get it on Play</a></p>
+      </article>
+      """.trimIndent()
+    val dgGames = ExtraHubParsers.parseDroidGamersHtml(droidGamersHtml)
+    assertEquals(1, dgGames.size)
+    assertEquals(SourcePlatform.DROIDGAMERS, dgGames.first().primarySource)
+    assertTrue(dgGames.first().isOnGooglePlay)
+  }
+
+  @Test
+  fun batchPagination_loads50AtATimeAndExpandsDisplayedGames() {
+    assertEquals(50, PadVaultViewModel.STORE_LOAD_BATCH_SIZE)
+
+    val manyGames =
+      (1..125).map { idx ->
+        testFixtures.first().copy(
+          id = "batch_$idx",
+          title = "Android Game #$idx",
+        )
+      }
+
+    val initialState = PadVaultUiState(filteredGames = manyGames)
+    assertEquals(50, initialState.visibleGameLimit)
+    assertEquals(50, initialState.displayedGames.size)
+    assertTrue(initialState.hasMoreLocalGames)
+
+    val secondLimit =
+      PadVaultViewModel.nextVisibleBatchLimit(
+        currentLimit = initialState.visibleGameLimit,
+        totalMatching = manyGames.size,
+      )
+    assertEquals(100, secondLimit)
+    val secondState = initialState.copy(visibleGameLimit = secondLimit)
+    assertEquals(100, secondState.displayedGames.size)
+    assertTrue(secondState.hasMoreLocalGames)
+
+    val thirdLimit =
+      PadVaultViewModel.nextVisibleBatchLimit(
+        currentLimit = secondState.visibleGameLimit,
+        totalMatching = manyGames.size,
+      )
+    assertEquals(150, thirdLimit)
+    val thirdState = secondState.copy(visibleGameLimit = thirdLimit)
+    assertEquals(125, thirdState.displayedGames.size)
+    assertFalse(thirdState.hasMoreLocalGames)
+  }
+
+  @Test
+  fun pureAndroidGameFilter_rejectsModsCheatsToolsAndExtractsCleanGitHubApks() {
+    // Rejects mods, mod menus, cheats, trainers, save editors, companions, SDKs, and emulators
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "BlockCraft Mod Menu APK",
+        bodyText = "Unlimited coins mod apk for Android",
+        requirePositiveGameSignal = true,
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Dungeon Quest Mod",
+        bodyText = "Minecraft mod and texture pack installer",
+        requirePositiveGameSignal = true,
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "GBA Emulator Android",
+        bodyText = "Play retro ROMs with this Android emulator",
+        requirePositiveGameSignal = true,
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Pixel Engine SDK",
+        bodyText = "Open source 2D game engine boilerplate and tutorial for Android",
+        requirePositiveGameSignal = true,
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Save Editor & Cheat Trainer",
+        bodyText = "Android patcher and auto clicker tool",
+        requirePositiveGameSignal = true,
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Open Notes Utility",
+        bodyText = "Lightweight markdown notepad app for Android",
+        requirePositiveGameSignal = true,
+      )
+    )
+
+    // Keeps real playable Android games (including safe words like "modern" or "game mode")
+    assertTrue(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Shattered Pixel Dungeon",
+        bodyText = "Traditional roguelike RPG Android game with modern touch & gamepad controls",
+        topics = listOf("android-game", "roguelike"),
+        requirePositiveGameSignal = true,
+      )
+    )
+    assertTrue(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Skyline Drift Arcade",
+        bodyText = "Offline racing game with story mode and no mods required",
+        requirePositiveGameSignal = true,
+      )
+    )
+
+    // GitHub releases HTML extracts real .apk releases and rejects mod/cheat APKs
+    val releasesHtml =
+      """
+      <div>
+        <include-fragment src="/indie/sky-knight/releases/expanded_assets/v1.4.0"></include-fragment>
+        <a href="/indie/sky-knight/releases/download/v1.4.0/sky-knight-debug.apk">sky-knight-debug.apk</a>
+        <a href="/indie/sky-knight/releases/download/v1.4.0/sky-knight-universal-release.apk">sky-knight-universal-release.apk</a>
+        <a href="/indie/sky-knight/releases/download/v1.4.0/sky-knight-mod-menu.apk">sky-knight-mod-menu.apk</a>
+      </div>
+      """.trimIndent()
+    val expanded = DiscoveryInference.extractGitHubExpandedAssetsUrls(releasesHtml)
+    assertEquals(1, expanded.size)
+    assertTrue(expanded.first().endsWith("/releases/expanded_assets/v1.4.0"))
+
+    val assets = DiscoveryInference.extractGitHubApkAssetsFromHtml(releasesHtml)
+    assertEquals(2, assets.size)
+    assertFalse(assets.any { it.name.contains("mod-menu") })
+    assertEquals("sky-knight-universal-release.apk", assets.first().name)
+
+    // LocalGame.hasDirectApk + Priority sort tie-breaker favors direct APK builds
+    val noApkGame = testFixtures.first { it.id == "t1" }.copy(id = "no_apk", downloadAssetUrl = null)
+    val apkGame =
+      testFixtures.first { it.id == "t1" }.copy(
+        id = "with_apk",
+        downloadAssetUrl = "https://github.com/indie/sky-knight/releases/download/v1.4.0/sky-knight-universal-release.apk",
+        downloadFileName = "sky-knight-universal-release.apk",
+      )
+    assertFalse(noApkGame.hasDirectApk)
+    assertTrue(apkGame.hasDirectApk)
+    val sorted = PadVaultViewModel.applyFiltersAndSort(listOf(noApkGame, apkGame), StoreFilterState())
+    assertEquals("with_apk", sorted.first().id)
   }
 }

@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +52,7 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -86,6 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -98,13 +98,19 @@ import androidx.core.content.ContextCompat
 import com.example.audio.VoiceRecorderState
 import com.example.data.GameUserState
 import com.example.download.DownloadDestination
+import com.example.download.DownloadFolderManager
 import com.example.download.DownloadProgressState
 import com.example.hardware.CheckStatus
 import com.example.hardware.DeviceHardwareChecker
 import com.example.hardware.DeviceHardwareProfile
+import com.example.model.GameGenre
+import com.example.model.GameLanguage
 import com.example.model.GameReview
+import com.example.model.GameStyle
 import com.example.model.LocalGame
 import com.example.model.ReviewSource
+import com.example.model.SourcePlatform
+import com.example.ui.components.DirectApkBadge
 import com.example.ui.components.GameCoverArt
 import com.example.ui.components.GenrePill
 import com.example.ui.components.OfflineTag
@@ -117,6 +123,7 @@ import com.example.ui.components.StylePill
 import com.example.ui.theme.StatusFail
 import com.example.ui.theme.StatusPass
 import com.example.ui.theme.StatusWarn
+import com.example.util.AndroidSystemLinks
 import kotlinx.coroutines.delay
 
 enum class ReviewTabFilter(val label: String) {
@@ -149,6 +156,12 @@ fun GameDetailScreen(
   onCancelVoiceRecording: () -> Unit,
   onToggleReviewPlayback: (String, String) -> Unit,
   onDeleteUserReview: (String, String?) -> Unit,
+  isCustomGame: Boolean = false,
+  onDeleteCustomGame: () -> Unit = {},
+  onFilterByGenre: (GameGenre) -> Unit = {},
+  onFilterByStyle: (GameStyle) -> Unit = {},
+  onFilterBySource: (SourcePlatform) -> Unit = {},
+  onFilterByLanguage: (GameLanguage) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   BackHandler { onBack() }
@@ -166,6 +179,7 @@ fun GameDetailScreen(
   var selectedReviewTab by remember(game.id) { mutableStateOf(ReviewTabFilter.ALL) }
   var micDeniedNotice by remember { mutableStateOf(false) }
   var recordingSeconds by remember { mutableIntStateOf(0) }
+  var showAllLanguages by remember(game.id) { mutableStateOf(false) }
 
   val isRecordingThisGame =
     voiceRecorderState.isRecording && voiceRecorderState.recordingGameId == game.id
@@ -234,6 +248,7 @@ fun GameDetailScreen(
           DetailTopBarOverlay(
             isWishlisted = userState.isWishlisted,
             onBack = onBack,
+            onShare = { AndroidSystemLinks.shareGameDetails(context, game) },
             onToggleWishlist = onToggleWishlist,
             modifier = Modifier.fillMaxWidth().padding(14.dp),
           )
@@ -247,6 +262,9 @@ fun GameDetailScreen(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               PriorityPill(game = game)
+              if (game.hasDirectApk) {
+                DirectApkBadge()
+              }
               OrientationPill(orientation = game.screenOrientation)
               RegionPill(regionCode = game.regionCode, isRegionLocked = game.isRegionLocked)
               OfflineTag(isOfflinePlayable = game.isOfflinePlayable, isCloudGame = game.isCloudGame)
@@ -267,13 +285,23 @@ fun GameDetailScreen(
         Column(
           modifier =
             Modifier.fillMaxWidth()
-              .background(cs.surfaceVariant)
+              .background(
+                Brush.linearGradient(
+                  colors =
+                    listOf(
+                      cs.primaryContainer.copy(alpha = 0.42f),
+                      cs.surfaceVariant,
+                      cs.tertiaryContainer.copy(alpha = 0.34f),
+                    )
+                )
+              )
               .padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           DetailTopBarOverlay(
             isWishlisted = userState.isWishlisted,
             onBack = onBack,
+            onShare = { AndroidSystemLinks.shareGameDetails(context, game) },
             onToggleWishlist = onToggleWishlist,
             modifier = Modifier.fillMaxWidth(),
           )
@@ -282,6 +310,9 @@ fun GameDetailScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             PriorityPill(game = game)
+            if (game.hasDirectApk) {
+              DirectApkBadge()
+            }
             OrientationPill(orientation = game.screenOrientation)
             RegionPill(regionCode = game.regionCode, isRegionLocked = game.isRegionLocked)
             OfflineTag(isOfflinePlayable = game.isOfflinePlayable, isCloudGame = game.isCloudGame)
@@ -293,7 +324,11 @@ fun GameDetailScreen(
           )
           Text(
             text =
-              "${game.developer} • No Pictures • ${game.dimension.label} • ${game.originCountry}",
+              if (game.hasDirectApk) {
+                "${game.developer} • ${game.downloadFileName} • ${game.dimension.label} • ${game.originCountry}"
+              } else {
+                "${game.developer} • Verified Listing • ${game.dimension.label} • ${game.originCountry}"
+              },
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
           )
@@ -415,10 +450,30 @@ fun GameDetailScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
-            GenrePill(genre = game.genre)
+            GenrePill(
+              genre = game.genre,
+              modifier =
+                Modifier.clip(RoundedCornerShape(10.dp))
+                  .clickable { onFilterByGenre(game.genre) }
+                  .testTag("detail_genre_pill"),
+            )
             game.effectiveStyles.forEach { style ->
-              StylePill(style = style)
+              StylePill(
+                style = style,
+                modifier =
+                  Modifier.clip(RoundedCornerShape(10.dp))
+                    .clickable { onFilterByStyle(style) }
+                    .testTag("detail_style_pill_${style.name.lowercase()}"),
+              )
             }
+            SpecBadgeChip(
+              label = game.primarySource.label,
+              accent = cs.primary,
+              modifier =
+                Modifier.clip(RoundedCornerShape(7.dp))
+                  .clickable { onFilterBySource(game.primarySource) }
+                  .testTag("detail_source_pill"),
+            )
             SpecBadgeChip(label = game.dimension.label, accent = cs.tertiary)
             SpecBadgeChip(
               label = game.screenOrientation.label,
@@ -427,10 +482,17 @@ fun GameDetailScreen(
             )
             SpecBadgeChip(
               label =
-                game.effectiveLanguages.take(4).joinToString(", ") { it.code } +
-                  if (game.effectiveLanguages.size > 4) " +${game.effectiveLanguages.size - 4}" else "",
+                if (showAllLanguages) "Hide Languages (${game.effectiveLanguages.size})"
+                else {
+                  game.effectiveLanguages.take(4).joinToString(", ") { it.code } +
+                    if (game.effectiveLanguages.size > 4) " +${game.effectiveLanguages.size - 4}" else ""
+                },
               icon = Icons.Rounded.Language,
               accent = cs.primary,
+              modifier =
+                Modifier.clip(RoundedCornerShape(7.dp))
+                  .clickable { showAllLanguages = !showAllLanguages }
+                  .testTag("detail_languages_toggle"),
             )
             SpecBadgeChip(label = game.contentRating.label, accent = cs.onSurfaceVariant)
             if (game.isPixelArt && com.example.model.GameStyle.PIXEL_ART !in game.effectiveStyles) {
@@ -448,6 +510,32 @@ fun GameDetailScreen(
               label = if (game.hasAds) "Has Ads" else "Ad-Free",
               accent = if (game.hasAds) cs.secondary else cs.primary,
             )
+          }
+
+          if (showAllLanguages) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text(
+                text = "Supported Languages (${game.effectiveLanguages.size}) • Tap any language to filter Store",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.primary,
+              )
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.testTag("detail_all_languages_flow"),
+              ) {
+                game.effectiveLanguages.forEach { lang ->
+                  SpecBadgeChip(
+                    label = "${lang.code} • ${lang.label}",
+                    accent = cs.primary,
+                    modifier =
+                      Modifier.clip(RoundedCornerShape(7.dp))
+                        .clickable { onFilterByLanguage(lang) }
+                        .testTag("detail_language_pill_${lang.code.lowercase()}"),
+                  )
+                }
+              }
+            }
           }
 
           HorizontalDivider(color = cs.outline)
@@ -508,8 +596,11 @@ fun GameDetailScreen(
           ) {
             OutlinedButton(
               onClick = {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(game.creatorUrl))
-                runCatching { context.startActivity(intent) }
+                AndroidSystemLinks.openStorefrontUrl(
+                  context = context,
+                  url = game.creatorUrl,
+                  sourcePlatform = game.primarySource,
+                )
               },
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.6f)),
               modifier = Modifier.weight(1f).testTag("open_creator_link_button"),
@@ -527,8 +618,7 @@ fun GameDetailScreen(
             if (game.playStoreUrl != null) {
               OutlinedButton(
                 onClick = {
-                  val intent = Intent(Intent.ACTION_VIEW, Uri.parse(game.playStoreUrl))
-                  runCatching { context.startActivity(intent) }
+                  AndroidSystemLinks.openGooglePlayDirectUrl(context, game.playStoreUrl)
                 },
                 border = BorderStroke(1.dp, cs.tertiary.copy(alpha = 0.6f)),
                 modifier = Modifier.weight(1f).testTag("open_play_store_button"),
@@ -542,6 +632,23 @@ fun GameDetailScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Google Play", color = cs.tertiary)
               }
+            }
+          }
+
+          if (isCustomGame) {
+            OutlinedButton(
+              onClick = onDeleteCustomGame,
+              border = BorderStroke(1.dp, StatusFail.copy(alpha = 0.6f)),
+              modifier = Modifier.fillMaxWidth().testTag("detail_delete_custom_game_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = null,
+                tint = StatusFail,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Remove Custom Entry from SweetBytes", color = StatusFail)
             }
           }
         }
@@ -664,11 +771,30 @@ fun GameDetailScreen(
           when (downloadProgress) {
             is DownloadProgressState.Completed ->
               if (downloadProgress.gameId == game.id) {
-                Text(
-                  text = "Saved to ${downloadProgress.savedLocation}",
-                  style = MaterialTheme.typography.labelMedium,
-                  color = cs.primary,
-                )
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text(
+                    text = "Saved to ${downloadProgress.savedLocation}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.primary,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                  )
+                  TextButton(
+                    onClick = {
+                      DownloadFolderManager.openSavedFileOrFolder(
+                        context = context,
+                        savedUriString = downloadProgress.savedUriString,
+                        destination = downloadDestination,
+                      )
+                    },
+                    modifier = Modifier.testTag("detail_open_saved_button"),
+                  ) {
+                    Text("Open Saved", color = cs.secondary)
+                  }
+                }
               }
             is DownloadProgressState.Failed ->
               if (downloadProgress.gameId == game.id) {
@@ -1257,6 +1383,7 @@ fun GameDetailScreen(
 private fun DetailTopBarOverlay(
   isWishlisted: Boolean,
   onBack: () -> Unit,
+  onShare: () -> Unit,
   onToggleWishlist: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -1283,21 +1410,40 @@ private fun DetailTopBarOverlay(
       }
     }
 
-    Surface(
-      shape = CircleShape,
-      color = cs.surface.copy(alpha = 0.85f),
-      border = BorderStroke(1.dp, cs.outline),
-    ) {
-      IconButton(
-        onClick = onToggleWishlist,
-        modifier = Modifier.testTag("detail_wishlist_button"),
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Surface(
+        shape = CircleShape,
+        color = cs.surface.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, cs.outline),
       ) {
-        Icon(
-          imageVector =
-            if (isWishlisted) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-          contentDescription = if (isWishlisted) "Remove bookmark" else "Bookmark game",
-          tint = if (isWishlisted) cs.secondary else cs.onSurface,
-        )
+        IconButton(
+          onClick = onShare,
+          modifier = Modifier.testTag("detail_share_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Share,
+            contentDescription = "Share game and specs",
+            tint = cs.onSurface,
+          )
+        }
+      }
+
+      Surface(
+        shape = CircleShape,
+        color = cs.surface.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, cs.outline),
+      ) {
+        IconButton(
+          onClick = onToggleWishlist,
+          modifier = Modifier.testTag("detail_wishlist_button"),
+        ) {
+          Icon(
+            imageVector =
+              if (isWishlisted) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+            contentDescription = if (isWishlisted) "Remove bookmark" else "Bookmark game",
+            tint = if (isWishlisted) cs.secondary else cs.onSurface,
+          )
+        }
       }
     }
   }

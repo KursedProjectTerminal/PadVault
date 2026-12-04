@@ -11,10 +11,12 @@
    - Live HID/Bluetooth controller detection checks whether an external gamepad (Xbox, DualSense, 8BitDo, Switch Pro, etc.) is paired right now.
    - **Sweet Spin** tab gives you a pull-to-refresh random game spinner weighted in favor of smaller indie and creator-published devs.
 
-2. **Offline & Local-First Android Catalog (with Optional Online Games)**
+2. **Offline & Local-First Android Catalog (with Optional Online Games & Full Google Play Support)**
    - Every game shown always has an **Android** release—PC-only and iOS-only titles are filtered out.
-   - Online-required Android games and Cloud streaming catalogs (GeForce NOW / Browser Cloud) are both **off by default** and can be independently opted into from the storefront quick filters, All Filters, or Personalization settings.
-   - Dedicated **Offline Only** filter and **My Stash** tracker for local packages and estimated on-disk storage.
+   - Online-required Android games and Cloud streaming catalogs (GeForce NOW / Browser Cloud) are both **off by default** and can be independently opted into from the collapsible sidebar or Personalization settings.
+   - Selecting **Google Play** (via the Source Hub filter or Play Store availability filter) automatically surfaces **all discovered Google Play Store releases**—including online-only Play games unless **Offline Only** is explicitly toggled on—and rotates across Play Store categories, charts, and queries.
+   - Dedicated **Offline Only** filter, Room **local offline cache** (`cached_games`) so stashed/bookmarked games and up to 300 discovered listings persist across restarts offline, and **My Stash** tracker for local packages and estimated on-disk storage.
+   - **Add Custom Android Game / Creator Link:** Manually add any offline or online Android indie release or direct `.apk` link from the Storefront sidebar or My Stash, persisted in Room.
 
 3. **Actual Phone Specs & Hardware Readiness**
    - Inspects your real device model, total RAM, free internal storage, Android SDK/API level, CPU ABI, and connected gamepads via Android system APIs (`ActivityManager`, `StatFs`, `InputManager`, `Build`).
@@ -23,26 +25,29 @@
 
 ---
 
-## Multi-Source Real Game Discovery
+## Multi-Source Real Game Discovery & Continuous 50-at-a-Time Scroll
 
-SweetBytes scans live creator pages and Android storefronts directly—with **no mock games** and **no generated game artwork** (images come strictly from the creators' pages, with a filter for games with or without pictures):
+SweetBytes scans **24+ live Android storefronts, directories, and creator hubs** directly—with **no mock games** and **no generated game artwork** (images come strictly from the creators' pages, with a filter for games with or without pictures), and loads games continuously **50 at a time** as you scroll:
 
-- **Mobile Game & Open Hubs:** Epic Games Store (Android), TapTap, MiniReview, Uptodown, QooApp, APKPure, Google Play, Itch.io, F-Droid, IzzyOnDroid, Game Jolt, Archive.org, GamerPower
-- **Code & Creator Platforms:** GitHub, GitLab, Codeberg, Patreon, Ko-fi, Reddit indie creator hubs
-- **Optional Online & Cloud Catalogs:** Online-required Android games (Epic Games Mobile / TapTap / MiniReview / QooApp / Play) and GeForce NOW / browser cloud streaming catalogs (both disabled by default)
+- **Mobile App Stores & Directories:** Google Play, Epic Games Store (Android), TapTap, MiniReview, Uptodown, Aptoide, AppBrain, APKCombo, APKMirror, QooApp, APKPure, F-Droid, IzzyOnDroid
+- **Indie, News & Open Creator Hubs:** Itch.io (paginated browse + 22 category feeds), IndieDB (Android), Pocket Gamer, DroidGamers, Game Jolt, Archive.org, GamerPower
+- **Code & Creator Platforms:** GitHub (strictly filtered to **pure Android games with verified direct `.apk` releases**—no mods, cheats, trainers, emulators, or tools), GitLab, Codeberg, Patreon, Ko-fi, Reddit indie creator hubs
+- **Continuous Infinite Scroll (50 per batch):** Storefront displays 50 games at a time and automatically reveals the next 50 + fetches deeper paginated pages across every website as you keep scrolling, with a fallback button at the bottom.
+- **Optional Online & Cloud Catalogs:** Online-required Android games and GeForce NOW / browser cloud streaming catalogs (both disabled by default unless toggled or browsing Google Play directly)
 
-### Creator Support, Reviews & Downloads
-- **Creator Payment Transparency:** Clearly displays each developer's chosen payment/support method (Epic Games Store Android, Patreon Tier, GitHub Sponsors, Itch.io Direct, Ko-fi / PayPal, Google Play Billing, Stripe Direct, or Free / Open Source).
+### Creator Support, Reviews, OS Connections & Downloads
+- **Creator Payment Transparency & Smart Storefront Deep-Links:** Clearly displays each developer's chosen payment/support method and opens links directly in installed storefront apps (`Google Play`, `Epic Games Android`, `TapTap`, `QooApp`, `F-Droid`) with browser fallbacks—requiring zero broad package-query permissions.
+- **Share Specs & Direct Bluetooth Settings:** Share formatted game links and hardware specs via Android's native Share sheet from any detail or Sweet Spin card, or jump straight to **Android Bluetooth Settings** from the Specs Lab gamepad card.
 - **Combined Reviews + Voice Recording:** Aggregates reviews from creator hubs and Google Play, and lets you write text reviews or **record and play back voice reviews** right inside the game detail screen.
-- **Custom Download Destination:** Choose any storage folder on your device via Android's Storage Access Framework (`OpenDocumentTree`) to save packages and manifests where you want.
+- **Custom Download Destination & Instant Folder/File Open:** Choose any storage folder on your device via Android's Storage Access Framework (`OpenDocumentTree`), save packages or manifests, and open saved files or your chosen download folder directly from **My Stash** or the detail screen.
 - **Direct Google Play Store & Google Pay Link:** Link directly to your Google Play Store app (`Order History`, `Google Pay & Payment Methods`, `Play Library`, and `Google Takeout`) with zero broad permissions, import Google Pay / Play Order History JSON or CSV files for personalized **Sweet Picks**, filter out region-locked releases, and toggle Play Store availability (`All`, `On Play Store`, `Not on Play Store`).
 
 ---
 
-## Collapsible Filter Sidebar, Languages & Themes
+## Collapsible Filters & Config Sidebar, Languages & Themes
 
-- **Collapsible Filter Sidebar + Price Range Bar:** Slide-out sidebar on phones (with a subtle left-edge pull handle) and collapsible docked side panel on tablets/wide screens, featuring an interactive **Price Range Bar** (`$0 Free` up to `$30+ Any` with quick price presets), play mode switches, and collapsible technical sections.
-- **20-Language Filter:** Filter Android games across 20 major world languages (English, Spanish, Japanese, Korean, Chinese Simplified/Traditional, French, German, Portuguese, Italian, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Turkish, Polish, Dutch, Ukrainian) with search inside the sidebar and language pills on game cards and detail screens.
+- **Unified Collapsible Filters & Config Sidebar:** All filters, sort controls, and store/device configuration (Live Web Discovery sync, Add Custom Android Game, Download Folder chooser, Themes & Pixel Sprites, Sweet Picks & Google Play Personalization, and Hardware & Gamepad Lab) live inside the slide-out sidebar on phones (with a left-edge pull handle) and collapsible docked side panel on wide screens, keeping the main storefront clean and focused on game discovery. Includes an interactive **Price Range Bar** (`$0 Free` up to `$30+ Any`) and an **Active Filters strip** that appears only while filters are active.
+- **20-Language Filter + Tappable Detail Pills:** Filter Android games across 20 major world languages (English, Spanish, Japanese, Korean, Chinese Simplified/Traditional, French, German, Portuguese, Italian, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Turkish, Polish, Dutch, Ukrainian). On any detail page, tap **Genre**, **Style**, **Source**, or expanded **Language** pills to jump directly into a filtered Storefront view.
 - **Genre & Style Pills + Multi-Select Filters:** Visible **Genre pills** (Action, Metroidvania, Roguelike, Racing, RPG, Platformer, Puzzle, Strategy, Adventure, Shooter, Simulation, Survival, Fighting, Rhythm, Card & Deck) and **Style pills** (Pixel Art, Retro Arcade, Anime & Cel, Cozy & Chill, Hand-Drawn, Stylized 3D, Realistic, Dark & Horror, Open World, Story-Rich, Co-op / PvP, Minimalist) on every game card, Sweet Spin spinner, and detail page.
 - **Gameplay & Technical Filters:** Include Online Games, Include Cloud Games, Offline Only, Full BT Pad / Partial Pad / Touch, 2D vs. 3D, Screen Orientation (Landscape / Portrait / Both), Pixelated vs. Non-Pixel, Spec-Intense (`All` / `Only` / `None`), Storage Size (`<150 MB`, `<500 MB`), With/Without Creator Pictures, Content Rating (PG-13 & Everyone), Region-Free Only, plus Gacha, IAP, and Ad-Free toggles.
 - **9 Themes with Optional Non-AI Animated Pixel Edge Sprites & Creator Credits:**

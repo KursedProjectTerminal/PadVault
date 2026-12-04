@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +31,7 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -80,6 +79,7 @@ import com.example.ui.components.SweetAwningStrip
 import com.example.ui.theme.StatusFail
 import com.example.ui.theme.StatusPass
 import com.example.ui.theme.StatusWarn
+import com.example.util.AndroidSystemLinks
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -515,10 +515,9 @@ fun RandomGameScreen(
                   }
                   OutlinedButton(
                     onClick = {
-                      runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(game.creatorUrl)))
-                      }
+                      AndroidSystemLinks.openStorefrontUrl(context, game.creatorUrl, game.primarySource)
                     },
+                    modifier = Modifier.testTag("random_open_source_button"),
                   ) {
                     Icon(
                       imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -527,6 +526,16 @@ fun RandomGameScreen(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Source")
+                  }
+                  IconButton(
+                    onClick = { AndroidSystemLinks.shareGameDetails(context, game) },
+                    modifier = Modifier.testTag("random_share_game_button"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.Share,
+                      contentDescription = "Share ${game.title}",
+                      tint = cs.primary,
+                    )
                   }
                 }
               }

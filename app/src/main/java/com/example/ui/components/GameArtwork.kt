@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Lock
@@ -71,13 +72,48 @@ fun GameCoverArt(
             Brush.verticalGradient(
               colors =
                 listOf(
-                  scrim.copy(alpha = 0.22f),
+                  scrim.copy(alpha = 0.34f),
                   Color.Transparent,
-                  scrim.copy(alpha = 0.88f),
+                  scrim.copy(alpha = 0.92f),
                 )
             )
           )
     )
+  }
+}
+
+@Composable
+fun DirectApkBadge(
+  label: String = "Direct APK",
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    modifier = modifier,
+    shape = RoundedCornerShape(8.dp),
+    color = cs.primaryContainer.copy(alpha = 0.96f),
+    border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.6f)),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.Android,
+        contentDescription = null,
+        tint = cs.primary,
+        modifier = Modifier.size(13.dp),
+      )
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = cs.primary,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
   }
 }
 
@@ -387,9 +423,11 @@ fun SpecBadgeChip(
   label: String,
   icon: ImageVector? = null,
   accent: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+  modifier: Modifier = Modifier,
 ) {
   val cs = MaterialTheme.colorScheme
   Surface(
+    modifier = modifier,
     shape = RoundedCornerShape(7.dp),
     color = cs.surfaceContainerLowest.copy(alpha = 0.85f),
     border = BorderStroke(1.dp, cs.outline),

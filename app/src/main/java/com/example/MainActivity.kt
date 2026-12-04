@@ -1,7 +1,5 @@
 package com.example
 
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -60,6 +58,7 @@ import com.example.model.AdsFilter
 import com.example.model.AppThemeMode
 import com.example.model.ContentRatingFilter
 import com.example.model.ControllerFilter
+import com.example.model.ControllerSupport
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
@@ -80,6 +79,7 @@ import com.example.model.StorageSizeFilter
 import com.example.ui.PadVaultUiState
 import com.example.ui.PadVaultViewModel
 import com.example.ui.StoreTab
+import com.example.ui.components.AddCustomGameDialog
 import com.example.ui.components.AllFiltersDialog
 import com.example.ui.components.PersonalizationDialog
 import com.example.ui.components.PixelEdgeSpritesOverlay
@@ -92,6 +92,7 @@ import com.example.ui.screens.StorefrontScreen
 import com.example.ui.screens.VaultScreen
 import com.example.ui.theme.SweetBytesTheme
 import com.example.ui.theme.colorSchemeForTheme
+import com.example.util.AndroidSystemLinks
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,13 +144,15 @@ class MainActivity : ComponentActivity() {
           onTogglePhoneSpecsRecs = viewModel::setUsePhoneSpecsForRecs,
           onToggleIncludeGooglePlayData = viewModel::setIncludeGooglePlayData,
           onLinkGooglePlayStoreDirect = { url ->
-            openGooglePlayDirectUrl(this@MainActivity, url)
+            AndroidSystemLinks.openGooglePlayDirectUrl(this@MainActivity, url)
             viewModel.linkGooglePlayStore(
               accountLabel = "Google Play Store App",
               syncDetail = "Linked directly to Google Play Store • Order & Google Pay history opened",
             )
           },
-          onOpenGooglePlayUrl = { url -> openGooglePlayDirectUrl(this@MainActivity, url) },
+          onOpenGooglePlayUrl = { url ->
+            AndroidSystemLinks.openGooglePlayDirectUrl(this@MainActivity, url)
+          },
           onUnlinkGooglePlayStore = viewModel::unlinkGooglePlayStore,
           onToggleIncludeOnlineGames = viewModel::setIncludeOnlineGames,
           onToggleIncludeCloudGames = viewModel::setIncludeCloudGames,
@@ -164,6 +167,7 @@ class MainActivity : ComponentActivity() {
           onRerollRandom = viewModel::rerollRandomGame,
           onToggleRandomRespectsFilters = viewModel::setRandomRespectsFilters,
           onLoadMoreLiveGames = viewModel::loadMoreLiveGames,
+          onRequestNext50 = viewModel::loadNextBatchOrLiveGames,
           onChooseDownloadFolder = { folderPickerLauncher.launch(null) },
           onResetDownloadFolder = viewModel::resetDownloadFolder,
           onDownloadToFolder = viewModel::downloadGameToChosenFolder,
@@ -195,6 +199,12 @@ class MainActivity : ComponentActivity() {
           onToggleLanguage = viewModel::toggleLanguage,
           onSelectSort = viewModel::setSortOption,
           onClearFilters = viewModel::clearFilters,
+          onFilterByGenre = viewModel::openStoreFilteredByGenre,
+          onFilterByStyle = viewModel::openStoreFilteredByStyle,
+          onFilterBySource = viewModel::openStoreFilteredBySource,
+          onFilterByLanguage = viewModel::openStoreFilteredByLanguage,
+          onAddCustomGame = viewModel::addCustomGame,
+          onDeleteCustomGame = viewModel::deleteCustomGame,
           onToggleWishlist = viewModel::toggleWishlist,
           onAddToVault = viewModel::addToVault,
           onRemoveFromVault = viewModel::removeFromVault,
@@ -236,6 +246,7 @@ fun SweetBytesRoot(
   onRerollRandom: () -> Unit,
   onToggleRandomRespectsFilters: (Boolean) -> Unit,
   onLoadMoreLiveGames: () -> Unit,
+  onRequestNext50: () -> Unit,
   onChooseDownloadFolder: () -> Unit,
   onResetDownloadFolder: () -> Unit,
   onDownloadToFolder: (LocalGame) -> Unit,
@@ -267,6 +278,25 @@ fun SweetBytesRoot(
   onToggleLanguage: (GameLanguage) -> Unit,
   onSelectSort: (SortOption) -> Unit,
   onClearFilters: () -> Unit,
+  onFilterByGenre: (GameGenre) -> Unit,
+  onFilterByStyle: (GameStyle) -> Unit,
+  onFilterBySource: (SourcePlatform) -> Unit,
+  onFilterByLanguage: (GameLanguage) -> Unit,
+  onAddCustomGame: (
+    title: String,
+    developer: String,
+    creatorUrl: String,
+    genre: GameGenre,
+    style: GameStyle,
+    language: GameLanguage,
+    source: SourcePlatform,
+    controllerSupport: ControllerSupport,
+    isOfflinePlayable: Boolean,
+    priceDollarsText: String,
+    minRamGb: Int,
+    storageMb: Int,
+  ) -> Unit,
+  onDeleteCustomGame: (String) -> Unit,
   onToggleWishlist: (String) -> Unit,
   onAddToVault: (String) -> Unit,
   onRemoveFromVault: (String) -> Unit,
@@ -283,6 +313,7 @@ fun SweetBytesRoot(
   var showThemeStudio by remember { mutableStateOf(false) }
   var showPersonalization by remember { mutableStateOf(false) }
   var showAllFilters by remember { mutableStateOf(false) }
+  var showAddCustomGame by remember { mutableStateOf(false) }
 
   if (showThemeStudio) {
     ThemeStudioDialog(
@@ -333,6 +364,7 @@ fun SweetBytesRoot(
       onSelectPlayStoreFilter = onSelectPlayStoreFilter,
       onSelectControllerFilter = onSelectControllerFilter,
       onSelectPriceFilter = onSelectPriceFilter,
+      onSetPriceRange = onSetPriceRange,
       onSelectMinRatingFilter = onSelectMinRatingFilter,
       onSelectStorageFilter = onSelectStorageFilter,
       onSelectPictureFilter = onSelectPictureFilter,
@@ -350,6 +382,41 @@ fun SweetBytesRoot(
       onToggleLanguage = onToggleLanguage,
       onClearFilters = onClearFilters,
       onDismiss = { showAllFilters = false },
+    )
+  }
+
+  if (showAddCustomGame) {
+    AddCustomGameDialog(
+      onAddGame = {
+        title,
+        developer,
+        creatorUrl,
+        genre,
+        style,
+        language,
+        source,
+        controllerSupport,
+        isOfflinePlayable,
+        priceDollarsText,
+        minRamGb,
+        storageMb ->
+        onAddCustomGame(
+          title,
+          developer,
+          creatorUrl,
+          genre,
+          style,
+          language,
+          source,
+          controllerSupport,
+          isOfflinePlayable,
+          priceDollarsText,
+          minRamGb,
+          storageMb,
+        )
+        showAddCustomGame = false
+      },
+      onDismiss = { showAddCustomGame = false },
     )
   }
 
@@ -409,6 +476,12 @@ fun SweetBytesRoot(
               onCancelVoiceRecording = onCancelVoiceRecording,
               onToggleReviewPlayback = onToggleReviewPlayback,
               onDeleteUserReview = onDeleteUserReview,
+              isCustomGame = selectedGame.id in uiState.customGameIds,
+              onDeleteCustomGame = { onDeleteCustomGame(selectedGame.id) },
+              onFilterByGenre = onFilterByGenre,
+              onFilterByStyle = onFilterByStyle,
+              onFilterBySource = onFilterBySource,
+              onFilterByLanguage = onFilterByLanguage,
               modifier = Modifier.widthIn(max = 840.dp).fillMaxHeight(),
             )
           } else {
@@ -420,7 +493,8 @@ fun SweetBytesRoot(
               when (tab) {
                 StoreTab.STORE ->
                   StorefrontScreen(
-                    games = uiState.filteredGames,
+                    games = uiState.displayedGames,
+                    totalMatchingCount = uiState.filteredGames.size,
                     totalCatalogCount = uiState.allGames.size,
                     recommendedMatches = uiState.recommendedMatches,
                     filters = uiState.filters,
@@ -437,6 +511,7 @@ fun SweetBytesRoot(
                     onSyncLiveGames = onSyncLiveGames,
                     onPullRefreshStore = onPullRefreshStore,
                     onLoadMoreLiveGames = onLoadMoreLiveGames,
+                    onRequestNext50 = onRequestNext50,
                     onChooseDownloadFolder = onChooseDownloadFolder,
                     onSearchChange = onSearchChange,
                     onToggleIncludeCloudGames = {
@@ -474,6 +549,7 @@ fun SweetBytesRoot(
                     onOpenGame = onOpenGame,
                     onToggleWishlist = onToggleWishlist,
                     onOpenSpecsLab = { onSelectTab(StoreTab.SPECS) },
+                    onOpenAddCustomGame = { showAddCustomGame = true },
                   )
                 StoreTab.RANDOM -> {
                   val randomPool =
@@ -515,6 +591,7 @@ fun SweetBytesRoot(
                   VaultScreen(
                     allGames = uiState.allGames,
                     userStates = uiState.userStates,
+                    customGameIds = uiState.customGameIds,
                     deviceProfile = uiState.deviceProfile,
                     personalization = uiState.personalization,
                     playImportFeedback = uiState.playImportFeedback,
@@ -529,6 +606,8 @@ fun SweetBytesRoot(
                     onImportPlayTakeout = onImportPlayTakeout,
                     onChooseDownloadFolder = onChooseDownloadFolder,
                     onResetDownloadFolder = onResetDownloadFolder,
+                    onOpenAddCustomGame = { showAddCustomGame = true },
+                    onDeleteCustomGame = onDeleteCustomGame,
                     onOpenGame = onOpenGame,
                     onToggleWishlist = onToggleWishlist,
                     onExploreStore = { onSelectTab(StoreTab.STORE) },
@@ -545,30 +624,6 @@ fun SweetBytesRoot(
       themeMode = uiState.personalization.themeMode,
       enabled = uiState.personalization.enablePixelSprites,
     )
-  }
-}
-
-private fun openGooglePlayDirectUrl(context: Context, url: String) {
-  val uri = Uri.parse(url)
-  val playStoreIntent =
-    Intent(Intent.ACTION_VIEW, uri).apply {
-      setPackage("com.android.vending")
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-  val launchedPlayApp =
-    runCatching {
-      context.startActivity(playStoreIntent)
-      true
-    }.getOrDefault(false)
-
-  if (!launchedPlayApp) {
-    runCatching {
-      context.startActivity(
-        Intent(Intent.ACTION_VIEW, uri).apply {
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-      )
-    }
   }
 }
 

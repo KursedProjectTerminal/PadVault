@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Link
@@ -37,11 +38,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +65,7 @@ import com.example.model.AdsFilter
 import com.example.model.AppThemeMode
 import com.example.model.ContentRatingFilter
 import com.example.model.ControllerFilter
+import com.example.model.ControllerSupport
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameGenre
@@ -71,8 +81,10 @@ import com.example.model.PriceFilter
 import com.example.model.SourcePlatform
 import com.example.model.SpecIntensityFilter
 import com.example.model.StorageSizeFilter
+import com.example.ui.PRICE_RANGE_MAX_DOLLARS
 import com.example.ui.StoreFilterState
 import com.example.ui.theme.colorSchemeForTheme
+import kotlin.math.roundToInt
 
 @Composable
 fun ThemeStudioDialog(
@@ -587,6 +599,7 @@ fun AllFiltersDialog(
   onSelectPlayStoreFilter: (PlayStoreFilter) -> Unit,
   onSelectControllerFilter: (ControllerFilter) -> Unit,
   onSelectPriceFilter: (PriceFilter) -> Unit,
+  onSetPriceRange: (Int, Int) -> Unit = { _, _ -> },
   onSelectMinRatingFilter: (MinRatingFilter) -> Unit,
   onSelectStorageFilter: (StorageSizeFilter) -> Unit,
   onSelectPictureFilter: (PictureFilter) -> Unit,
@@ -755,7 +768,42 @@ fun AllFiltersDialog(
             }
           }
 
-          FilterSectionTitle("Price, Rating & Storage Size")
+          FilterSectionTitle("Price Range, Rating & Storage Size")
+          val sliderRange = filters.minPriceDollars.toFloat()..filters.maxPriceDollars.toFloat()
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = if (filters.minPriceDollars == 0) "Min: Free ($0)" else "Min: $${filters.minPriceDollars}",
+              style = MaterialTheme.typography.labelSmall,
+              color = cs.onSurfaceVariant,
+            )
+            Text(
+              text =
+                if (filters.maxPriceDollars >= PRICE_RANGE_MAX_DOLLARS) "Max: $${PRICE_RANGE_MAX_DOLLARS}+ (Any)"
+                else if (filters.maxPriceDollars == 0) "Max: Free Only"
+                else "Max: $${filters.maxPriceDollars}",
+              style = MaterialTheme.typography.labelSmall,
+              color = cs.primary,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+          RangeSlider(
+            value = sliderRange,
+            onValueChange = { range ->
+              onSetPriceRange(range.start.roundToInt(), range.endInclusive.roundToInt())
+            },
+            valueRange = 0f..PRICE_RANGE_MAX_DOLLARS.toFloat(),
+            steps = PRICE_RANGE_MAX_DOLLARS - 1,
+            colors =
+              SliderDefaults.colors(
+                thumbColor = cs.primary,
+                activeTrackColor = cs.primary,
+                inactiveTrackColor = cs.surfaceVariant,
+              ),
+            modifier = Modifier.fillMaxWidth().testTag("dialog_price_range_slider"),
+          )
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -942,4 +990,234 @@ private fun FilterSectionTitle(title: String) {
     style = MaterialTheme.typography.labelLarge,
     color = MaterialTheme.colorScheme.primary,
   )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AddCustomGameDialog(
+  onAddGame: (
+    title: String,
+    developer: String,
+    creatorUrl: String,
+    genre: GameGenre,
+    style: GameStyle,
+    language: GameLanguage,
+    source: SourcePlatform,
+    controllerSupport: ControllerSupport,
+    isOfflinePlayable: Boolean,
+    priceDollarsText: String,
+    minRamGb: Int,
+    storageMb: Int,
+  ) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val cs = MaterialTheme.colorScheme
+  var title by remember { mutableStateOf("") }
+  var developer by remember { mutableStateOf("") }
+  var creatorUrl by remember { mutableStateOf("") }
+  var priceText by remember { mutableStateOf("0") }
+  var selectedGenre by remember { mutableStateOf(GameGenre.ACTION) }
+  var selectedStyle by remember { mutableStateOf(GameStyle.PIXEL_ART) }
+  var selectedLanguage by remember { mutableStateOf(GameLanguage.ENGLISH) }
+  var selectedSource by remember { mutableStateOf(SourcePlatform.ITCH_IO) }
+  var selectedController by remember { mutableStateOf(ControllerSupport.FULL_BLUETOOTH) }
+  var isOfflinePlayable by remember { mutableStateOf(true) }
+  var minRamGb by remember { mutableIntStateOf(2) }
+  var storageMb by remember { mutableIntStateOf(180) }
+
+  Dialog(
+    onDismissRequest = onDismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Surface(
+      shape = RoundedCornerShape(24.dp),
+      color = cs.surface,
+      border = BorderStroke(1.dp, cs.outline),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(max = 660.dp),
+    ) {
+      Column(
+        modifier = Modifier.padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Icon(Icons.Rounded.Add, contentDescription = null, tint = cs.primary)
+            Text("Add Custom Android Game", style = MaterialTheme.typography.titleLarge)
+          }
+          IconButton(onClick = onDismiss) {
+            Icon(Icons.Rounded.Close, contentDescription = "Close add game dialog")
+          }
+        }
+
+        SweetAwningStrip()
+
+        Column(
+          modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text("Game Title *") },
+            placeholder = { Text("e.g., Pixel Tea Odyssey") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("custom_game_title_input"),
+          )
+          OutlinedTextField(
+            value = developer,
+            onValueChange = { developer = it },
+            label = { Text("Indie Developer / Studio") },
+            placeholder = { Text("e.g., Teacup Studio") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("custom_game_dev_input"),
+          )
+          OutlinedTextField(
+            value = creatorUrl,
+            onValueChange = { creatorUrl = it },
+            label = { Text("Creator / Store / APK URL") },
+            placeholder = { Text("https://creator.itch.io/game or direct .apk URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("custom_game_url_input"),
+          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            OutlinedTextField(
+              value = priceText,
+              onValueChange = { priceText = it },
+              label = { Text("Price ($)") },
+              singleLine = true,
+              modifier = Modifier.weight(1f).testTag("custom_game_price_input"),
+            )
+            OutlinedTextField(
+              value = minRamGb.toString(),
+              onValueChange = { minRamGb = it.toIntOrNull()?.coerceIn(1, 16) ?: 2 },
+              label = { Text("Min RAM (GB)") },
+              singleLine = true,
+              modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+              value = storageMb.toString(),
+              onValueChange = { storageMb = it.toIntOrNull()?.coerceIn(10, 12000) ?: 180 },
+              label = { Text("Size (MB)") },
+              singleLine = true,
+              modifier = Modifier.weight(1f),
+            )
+          }
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = if (isOfflinePlayable) "Play Mode: 100% Offline" else "Play Mode: Online Required",
+              style = MaterialTheme.typography.titleSmall,
+            )
+            Switch(
+              checked = isOfflinePlayable,
+              onCheckedChange = { isOfflinePlayable = it },
+              modifier = Modifier.testTag("custom_game_offline_switch"),
+            )
+          }
+
+          FilterSectionTitle("Controller Support")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ControllerSupport.entries.forEach { ctrl ->
+              FilterChip(
+                selected = selectedController == ctrl,
+                onClick = { selectedController = ctrl },
+                label = { Text(ctrl.shortLabel, style = MaterialTheme.typography.labelSmall) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Storefront / Source")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+              SourcePlatform.ITCH_IO,
+              SourcePlatform.EPIC_GAMES,
+              SourcePlatform.GOOGLE_PLAY,
+              SourcePlatform.TAPTAP,
+              SourcePlatform.GITHUB,
+              SourcePlatform.FDROID,
+              SourcePlatform.PATREON,
+            ).forEach { src ->
+              FilterChip(
+                selected = selectedSource == src,
+                onClick = { selectedSource = src },
+                label = { Text(src.label, style = MaterialTheme.typography.labelSmall) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Genre")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GameGenre.entries.forEach { genre ->
+              FilterChip(
+                selected = selectedGenre == genre,
+                onClick = { selectedGenre = genre },
+                label = { Text(genre.label, style = MaterialTheme.typography.labelSmall) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Style")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GameStyle.entries.forEach { style ->
+              FilterChip(
+                selected = selectedStyle == style,
+                onClick = { selectedStyle = style },
+                label = { Text(style.label, style = MaterialTheme.typography.labelSmall) },
+              )
+            }
+          }
+
+          FilterSectionTitle("Primary Language")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GameLanguage.entries.take(10).forEach { lang ->
+              FilterChip(
+                selected = selectedLanguage == lang,
+                onClick = { selectedLanguage = lang },
+                label = { Text("${lang.code} • ${lang.label}", style = MaterialTheme.typography.labelSmall) },
+              )
+            }
+          }
+        }
+
+        Button(
+          onClick = {
+            onAddGame(
+              title,
+              developer,
+              creatorUrl,
+              selectedGenre,
+              selectedStyle,
+              selectedLanguage,
+              selectedSource,
+              selectedController,
+              isOfflinePlayable,
+              priceText,
+              minRamGb,
+              storageMb,
+            )
+            onDismiss()
+          },
+          enabled = title.isNotBlank(),
+          colors = ButtonDefaults.buttonColors(containerColor = cs.primary),
+          modifier = Modifier.fillMaxWidth().testTag("save_custom_game_button"),
+        ) {
+          Text("Save Android Game to Stash", color = cs.onPrimary, fontWeight = FontWeight.Bold)
+        }
+      }
+    }
+  }
 }

@@ -23,3 +23,12 @@ data class UserReviewEntity(
   val audioDurationSec: Int = 0,
   val createdAtMillis: Long = System.currentTimeMillis(),
 )
+
+@Entity(tableName = "cached_games")
+data class CachedGameEntity(
+  @PrimaryKey val gameId: String,
+  val payloadJson: String,
+  val isUserCustom: Boolean = false,
+  val updatedAt: Long = System.currentTimeMillis(),
+)
+

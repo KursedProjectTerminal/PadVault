@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import com.example.ui.components.SweetAwningStrip
 import com.example.ui.theme.StatusFail
 import com.example.ui.theme.StatusPass
 import com.example.ui.theme.StatusWarn
+import com.example.util.AndroidSystemLinks
 
 @Composable
 fun SpecsLabScreen(
@@ -62,6 +64,7 @@ fun SpecsLabScreen(
   modifier: Modifier = Modifier,
 ) {
   val cs = MaterialTheme.colorScheme
+  val context = LocalContext.current
   val btIndieGames =
     remember(allGames) {
       allGames.filter {
@@ -256,13 +259,27 @@ fun SpecsLabScreen(
                     tint = cs.primary,
                     modifier = Modifier.size(16.dp),
                   )
-                  Text(
-                    text = pad.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = cs.primary,
-                  )
+                    Text(
+                      text = pad.name,
+                      style = MaterialTheme.typography.labelLarge,
+                      color = cs.primary,
+                    )
+                  }
                 }
               }
+            OutlinedButton(
+              onClick = { AndroidSystemLinks.openBluetoothSettings(context) },
+              border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.6f)),
+              modifier = Modifier.fillMaxWidth().testTag("open_bluetooth_settings_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.BluetoothConnected,
+                contentDescription = null,
+                tint = cs.primary,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Open Android Bluetooth Settings", color = cs.primary)
             }
           }
         }

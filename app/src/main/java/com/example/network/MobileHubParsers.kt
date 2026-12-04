@@ -94,7 +94,7 @@ object MobileHubParsers {
       val tags =
         app.objList("tags").mapNotNull { it.str("value").ifBlank { it.str("name") }.ifBlank { null } }
       val fullText = "$title $description ${tags.joinToString(" ")}"
-      if (!DiscoveryInference.isPolicyCompliantPg13(fullText)) continue
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, fullText)) continue
       if (!DiscoveryInference.isConfirmedAndroidRelease(fullText, explicitAndroidPlatform = true)) continue
 
       val iconUrl = app.obj("icon")?.str("url").orEmpty().ifBlank { app.str("icon") }
@@ -225,7 +225,7 @@ object MobileHubParsers {
 
       val extraText = container.text().trim()
       val fullText = "$title $extraText"
-      if (!DiscoveryInference.isPolicyCompliantPg13(fullText)) return@forEach
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, extraText)) return@forEach
 
       val imgUrls =
         container.select("img").mapNotNull { img ->
@@ -321,7 +321,7 @@ object MobileHubParsers {
       if (title.length < 2) return@forEach
 
       val contextText = "$title $categorySlug ${container.text()}"
-      if (!DiscoveryInference.isPolicyCompliantPg13(contextText)) return@forEach
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, contextText)) return@forEach
 
       val imgUrls =
         container.select("img").mapNotNull { img ->
@@ -435,7 +435,7 @@ object MobileHubParsers {
 
       val desc = item.selectFirst("div.description, p")?.text()?.trim().orEmpty()
       val fullText = "$title $desc $categoryHint"
-      if (!DiscoveryInference.isPolicyCompliantPg13(fullText)) return@forEach
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, "$desc $categoryHint")) return@forEach
 
       val imgUrls =
         item.select("img").mapNotNull { img ->
@@ -527,7 +527,7 @@ object MobileHubParsers {
 
       val extra = container.text().trim()
       val fullText = "$title $extra anime"
-      if (!DiscoveryInference.isPolicyCompliantPg13(fullText)) return@forEach
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, extra)) return@forEach
 
       val imgUrls =
         container.select("img").mapNotNull { img ->
@@ -622,7 +622,7 @@ object MobileHubParsers {
       if (title.length < 2) return@forEach
 
       val extra = "$title $categoryHint ${container.text()}"
-      if (!DiscoveryInference.isPolicyCompliantPg13(extra)) return@forEach
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, extra)) return@forEach
 
       val imgUrls =
         container.select("img").mapNotNull { img ->
@@ -736,7 +736,7 @@ object MobileHubParsers {
 
       val fullText =
         "$title $description ${categories.joinToString(" ")} ${tags.joinToString(" ")} ${platforms.joinToString(" ")}"
-      if (!DiscoveryInference.isPolicyCompliantPg13(fullText)) continue
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, fullText)) continue
 
       val isAndroidMarked =
         platforms.any { it.contains("android", ignoreCase = true) } ||
@@ -875,7 +875,7 @@ object MobileHubParsers {
 
       val extra = container.text().trim()
       val fullText = "$title $extra Android Epic Games"
-      if (!DiscoveryInference.isPolicyCompliantPg13(fullText)) return@forEach
+      if (!DiscoveryInference.isPureAndroidGameNotMod(title, extra)) return@forEach
 
       val imgUrls =
         container.select("img").mapNotNull { img ->

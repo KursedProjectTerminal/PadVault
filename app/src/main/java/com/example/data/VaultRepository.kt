@@ -1,10 +1,14 @@
 package com.example.data
 
+import com.example.data.local.CachedGameEntity
 import com.example.data.local.UserReviewEntity
 import com.example.data.local.VaultDao
 import com.example.data.local.VaultEntryEntity
 import com.example.model.GameReview
+import com.example.model.LocalGame
 import com.example.model.ReviewSource
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.io.File
@@ -14,6 +18,21 @@ data class GameUserState(
   val isInVault: Boolean = false,
   val controllerNote: String = "",
 )
+
+object GameSerialization {
+  private val moshi: Moshi by lazy {
+    Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+  }
+
+  private val gameAdapter by lazy {
+    moshi.adapter(LocalGame::class.java)
+  }
+
+  fun toJson(game: LocalGame): String = gameAdapter.toJson(game)
+
+  fun fromJson(json: String): LocalGame? =
+    runCatching { gameAdapter.fromJson(json) }.getOrNull()?.takeIf { it.hasAndroidVersion }
+}
 
 class VaultRepository(private val vaultDao: VaultDao) {
 
@@ -52,7 +71,49 @@ class VaultRepository(private val vaultDao: VaultDao) {
         .groupBy { it.gameId }
     }
 
-  suspend fun toggleWishlist(gameId: String) {
+  val customGameIds: Flow<Set<String>> =
+    vaultDao.observeCachedGames().map { rows ->
+      rows.filter { it.isUserCustom }.map { it.gameId }.toSet()
+    }
+
+  suspend fun loadCachedGames(): List<LocalGame> =
+    vaultDao.getCachedGamesOnce().mapNotNull { row ->
+      GameSerialization.fromJson(row.payloadJson)
+    }
+
+  suspend fun cacheGames(games: List<LocalGame>, isUserCustom: Boolean = false) {
+    if (games.isEmpty()) return
+    val now = System.currentTimeMillis()
+    val entities =
+      games
+        .filter { it.hasAndroidVersion }
+        .map { game ->
+          CachedGameEntity(
+            gameId = game.id,
+            payloadJson = GameSerialization.toJson(game),
+            isUserCustom = isUserCustom,
+            updatedAt = now,
+          )
+        }
+    if (entities.isNotEmpty()) {
+      vaultDao.upsertCachedGames(entities)
+    }
+  }
+
+  suspend fun saveCustomGameToStash(game: LocalGame) {
+    cacheGames(listOf(game), isUserCustom = true)
+    addToVault(game.id)
+  }
+
+  suspend fun deleteCustomGame(gameId: String) {
+    vaultDao.deleteCachedGame(gameId)
+    removeFromVault(gameId)
+  }
+
+  suspend fun toggleWishlist(gameId: String, gameSnapshot: LocalGame? = null) {
+    if (gameSnapshot != null) {
+      cacheGames(listOf(gameSnapshot))
+    }
     val existing = vaultDao.getById(gameId)
     val updated =
       if (existing == null) {
@@ -66,7 +127,10 @@ class VaultRepository(private val vaultDao: VaultDao) {
     vaultDao.upsert(updated)
   }
 
-  suspend fun addToVault(gameId: String) {
+  suspend fun addToVault(gameId: String, gameSnapshot: LocalGame? = null) {
+    if (gameSnapshot != null) {
+      cacheGames(listOf(gameSnapshot))
+    }
     val existing = vaultDao.getById(gameId)
     val updated =
       if (existing == null) {
@@ -133,3 +197,4 @@ class VaultRepository(private val vaultDao: VaultDao) {
     }
   }
 }
+

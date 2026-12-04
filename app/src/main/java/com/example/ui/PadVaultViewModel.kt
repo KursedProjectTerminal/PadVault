@@ -25,12 +25,14 @@ import com.example.model.ContentRating
 import com.example.model.ContentRatingFilter
 import com.example.model.ControllerFilter
 import com.example.model.ControllerSupport
+import com.example.model.CreatorPaymentMethod
 import com.example.model.DimensionFilter
 import com.example.model.GachaFilter
 import com.example.model.GameDimension
 import com.example.model.GameGenre
 import com.example.model.GameLanguage
 import com.example.model.GameReview
+import com.example.model.GameSpecs
 import com.example.model.GameStyle
 import com.example.model.IapFilter
 import com.example.model.LocalGame
@@ -45,6 +47,7 @@ import com.example.model.SortOption
 import com.example.model.SourcePlatform
 import com.example.model.SpecIntensityFilter
 import com.example.model.StorageSizeFilter
+import com.example.network.DiscoveryInference
 import com.example.network.MultiSourceDiscoveryClient
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -158,15 +161,23 @@ data class PadVaultUiState(
   val recommendedMatches: List<RecommendationMatch> = emptyList(),
   val userStates: Map<String, GameUserState> = emptyMap(),
   val userReviewsByGame: Map<String, List<GameReview>> = emptyMap(),
+  val customGameIds: Set<String> = emptySet(),
   val deviceProfile: DeviceHardwareProfile? = null,
   val personalization: PersonalizationSettings = PersonalizationSettings(),
   val liveDiscoveryState: LiveDiscoveryState = LiveDiscoveryState.Loading(),
   val discoveryPage: Int = 1,
+  val visibleGameLimit: Int = PadVaultViewModel.STORE_LOAD_BATCH_SIZE,
   val downloadDestination: DownloadDestination = DownloadDestination(),
   val downloadProgress: DownloadProgressState = DownloadProgressState.Idle,
   val voiceRecorderState: VoiceRecorderState = VoiceRecorderState(),
   val playImportFeedback: String? = null,
 ) {
+  val displayedGames: List<LocalGame>
+    get() = filteredGames.take(visibleGameLimit)
+
+  val hasMoreLocalGames: Boolean
+    get() = filteredGames.size > visibleGameLimit
+
   val selectedGame: LocalGame?
     get() = selectedGameId?.let { id -> allGames.firstOrNull { it.id == id } }
 
@@ -202,6 +213,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
     MutableStateFlow<DownloadProgressState>(DownloadProgressState.Idle)
   private val _playImportFeedback = MutableStateFlow<String?>(null)
   private val _discoveryPage = MutableStateFlow(1)
+  private val _visibleGameLimit = MutableStateFlow(STORE_LOAD_BATCH_SIZE)
 
   private var discoveryJob: Job? = null
 
@@ -216,7 +228,18 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
 
   init {
     inputManager?.registerInputDeviceListener(inputDeviceListener, null)
-    syncLiveGames()
+    viewModelScope.launch {
+      val cached = runCatching { repository.loadCachedGames() }.getOrDefault(emptyList())
+      if (cached.isNotEmpty() && _discoveredGames.value.isEmpty()) {
+        _discoveredGames.value = cached
+        _liveDiscoveryState.value =
+          LiveDiscoveryState.Ready(
+            syncedCount = cached.size,
+            sourceNames = listOf("Local Offline Cache"),
+          )
+      }
+      syncLiveGames()
+    }
   }
 
   override fun onCleared() {
@@ -225,14 +248,8 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
     voiceReviewManager.release()
   }
 
-  val uiState: StateFlow<PadVaultUiState> =
+  private val hardwareAndPrefsFlow =
     combine(
-      _selectedTab,
-      _selectedGameId,
-      _filters,
-      _discoveredGames,
-      repository.userStates,
-      repository.userReviewsByGame,
       _deviceProfile,
       PersonalizationPreferences.observe(application),
       _liveDiscoveryState,
@@ -243,27 +260,46 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       _currentRandomGameId,
       _randomRespectsFilters,
       _isPullRefreshing,
-    ) { values ->
+      _discoveryPage,
+      _visibleGameLimit,
+    ) { values -> values }
+
+  val uiState: StateFlow<PadVaultUiState> =
+    combine(
+      _selectedTab,
+      _selectedGameId,
+      _filters,
+      _discoveredGames,
+      repository.userStates,
+      repository.userReviewsByGame,
+      repository.customGameIds,
+      hardwareAndPrefsFlow,
+    ) { outer ->
+      val tab = outer[0] as StoreTab
+      val gameId = outer[1] as String?
+      val filters = outer[2] as StoreFilterState
       @Suppress("UNCHECKED_CAST")
-      val tab = values[0] as StoreTab
-      val gameId = values[1] as String?
-      val filters = values[2] as StoreFilterState
+      val allGames = (outer[3] as List<LocalGame>).filter { it.hasAndroidVersion }
       @Suppress("UNCHECKED_CAST")
-      val allGames = (values[3] as List<LocalGame>).filter { it.hasAndroidVersion }
+      val userStates = outer[4] as Map<String, GameUserState>
       @Suppress("UNCHECKED_CAST")
-      val userStates = values[4] as Map<String, GameUserState>
+      val userReviews = outer[5] as Map<String, List<GameReview>>
       @Suppress("UNCHECKED_CAST")
-      val userReviews = values[5] as Map<String, List<GameReview>>
-      val deviceProfile = values[6] as DeviceHardwareProfile?
-      val personalization = values[7] as PersonalizationSettings
-      val liveState = values[8] as LiveDiscoveryState
-      val downloadDest = values[9] as DownloadDestination
-      val dlProgress = values[10] as DownloadProgressState
-      val voiceState = values[11] as VoiceRecorderState
-      val importFeedback = values[12] as String?
-      val randomGameId = values[13] as String?
-      val randomRespectsFilters = values[14] as Boolean
-      val isPullRefreshing = values[15] as Boolean
+      val customGameIds = outer[6] as Set<String>
+      @Suppress("UNCHECKED_CAST")
+      val inner = outer[7] as Array<Any?>
+      val deviceProfile = inner[0] as DeviceHardwareProfile?
+      val personalization = inner[1] as PersonalizationSettings
+      val liveState = inner[2] as LiveDiscoveryState
+      val downloadDest = inner[3] as DownloadDestination
+      val dlProgress = inner[4] as DownloadProgressState
+      val voiceState = inner[5] as VoiceRecorderState
+      val importFeedback = inner[6] as String?
+      val randomGameId = inner[7] as String?
+      val randomRespectsFilters = inner[8] as Boolean
+      val isPullRefreshing = inner[9] as Boolean
+      val discoveryPage = inner[10] as Int
+      val visibleGameLimit = inner[11] as Int
 
       val filtered =
         applyFiltersAndSort(
@@ -306,10 +342,12 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         recommendedMatches = recs,
         userStates = userStates,
         userReviewsByGame = userReviews,
+        customGameIds = customGameIds,
         deviceProfile = deviceProfile,
         personalization = personalization,
         liveDiscoveryState = liveState,
-        discoveryPage = _discoveryPage.value,
+        discoveryPage = discoveryPage,
+        visibleGameLimit = visibleGameLimit,
         downloadDestination = downloadDest,
         downloadProgress = dlProgress,
         voiceRecorderState = voiceState,
@@ -325,6 +363,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
     queryOverride: String? = null,
     includeCloudOverride: Boolean? = null,
     includeOnlineOverride: Boolean? = null,
+    focusSourceOverride: SourcePlatform? = null,
     pageOverride: Int = 1,
     clearBeforeScan: Boolean = false,
   ) {
@@ -336,10 +375,28 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
           val currentPrefs = PersonalizationPreferences.observe(getApplication()).first()
           val includeCloud = includeCloudOverride ?: currentPrefs.includeCloudGames
           val includeOnline = includeOnlineOverride ?: currentPrefs.includeOnlineGames
-          val query = (queryOverride ?: _filters.value.searchQuery).trim()
+          val activeFilters = _filters.value
+          val query = (queryOverride ?: activeFilters.searchQuery).trim()
+          val focusSource =
+            focusSourceOverride
+              ?: activeFilters.selectedSource
+              ?: if (
+                activeFilters.playStoreFilter == PlayStoreFilter.ON_GOOGLE_PLAY &&
+                  !activeFilters.notOnGooglePlayOnly
+              ) {
+                SourcePlatform.GOOGLE_PLAY
+              } else {
+                null
+              }
 
           if (clearBeforeScan) {
-            _discoveredGames.value = emptyList()
+            val cachedCustomAndStashed =
+              runCatching { repository.loadCachedGames() }.getOrDefault(emptyList())
+                .filter { game ->
+                  val state = uiState.value.userStates[game.id]
+                  game.id in uiState.value.customGameIds || state?.isInVault == true || state?.isWishlisted == true
+                }
+            _discoveredGames.value = cachedCustomAndStashed
           }
 
           val completedSources = mutableListOf<String>()
@@ -355,6 +412,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               includeCloudGames = includeCloud,
               includeOnlineGames = includeOnline,
               page = pageOverride,
+              focusSource = focusSource,
             ) { sourceName, batch ->
               val mergedMap = LinkedHashMap<String, LocalGame>()
               for (g in _discoveredGames.value) {
@@ -362,6 +420,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               }
               for (g in batch) {
                 if (!g.hasAndroidVersion) continue
+                if (!DiscoveryInference.isPureAndroidGameNotMod(g.title, "${g.shortTagline} ${g.description}")) continue
                 val existing = mergedMap[g.id]
                 if (existing == null ||
                   g.creatorImageUrls.size > existing.creatorImageUrls.size ||
@@ -392,7 +451,17 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
 
           result.fold(
             onSuccess = {
-              val total = _discoveredGames.value.size
+              val allNow = _discoveredGames.value
+              if (allNow.isNotEmpty()) {
+                val toCache =
+                  allNow
+                    .filter { game ->
+                      val state = uiState.value.userStates[game.id]
+                      state?.isInVault == true || state?.isWishlisted == true || game.id in uiState.value.customGameIds
+                    } + allNow.take(300)
+                runCatching { repository.cacheGames(toCache.distinctBy { it.id }) }
+              }
+              val total = allNow.size
               if (total == 0) {
                 _liveDiscoveryState.value =
                   LiveDiscoveryState.Error("No live results returned. Check internet connection and tap Refresh.")
@@ -467,8 +536,45 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun loadMoreLiveGames() {
+    val totalMatching = uiState.value.filteredGames.size
+    val currentLimit = _visibleGameLimit.value
+    if (discoveryJob?.isActive == true) {
+      if (currentLimit < totalMatching) {
+        _visibleGameLimit.value =
+          nextVisibleBatchLimit(currentLimit, totalMatching, STORE_LOAD_BATCH_SIZE)
+      }
+      return
+    }
+    _visibleGameLimit.value =
+      if (currentLimit < totalMatching) {
+        nextVisibleBatchLimit(currentLimit, totalMatching, STORE_LOAD_BATCH_SIZE)
+      } else {
+        currentLimit + STORE_LOAD_BATCH_SIZE
+      }
     val nextPage = _discoveryPage.value + 1
     syncLiveGames(pageOverride = nextPage, clearBeforeScan = false)
+  }
+
+  fun loadNextBatchOrLiveGames() {
+    val currentLimit = _visibleGameLimit.value
+    val totalMatching = uiState.value.filteredGames.size
+    val nextLimit =
+      nextVisibleBatchLimit(
+        currentLimit = currentLimit,
+        totalMatching = totalMatching,
+        batchSize = STORE_LOAD_BATCH_SIZE,
+      )
+    if (nextLimit != currentLimit) {
+      _visibleGameLimit.value = nextLimit
+    }
+    val remainingBuffered = totalMatching - nextLimit
+    val isCurrentlyLoading =
+      _liveDiscoveryState.value is LiveDiscoveryState.Loading || discoveryJob?.isActive == true
+    val isInError = _liveDiscoveryState.value is LiveDiscoveryState.Error
+    if (remainingBuffered < 25 && !isCurrentlyLoading && !isInError) {
+      val nextPage = _discoveryPage.value + 1
+      syncLiveGames(pageOverride = nextPage, clearBeforeScan = false)
+    }
   }
 
   fun refreshHardwareProfile() {
@@ -575,12 +681,30 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
     _selectedGameId.value = null
   }
 
+  private fun resetVisibleLimit() {
+    _visibleGameLimit.value = STORE_LOAD_BATCH_SIZE
+  }
+
+  private fun maybeBoostGooglePlayDiscovery(selectedGooglePlay: Boolean) {
+    if (!selectedGooglePlay) return
+    val playCount = _discoveredGames.value.count { it.isOnGooglePlay }
+    if (playCount < STORE_LOAD_BATCH_SIZE && discoveryJob?.isActive != true) {
+      syncLiveGames(
+        focusSourceOverride = SourcePlatform.GOOGLE_PLAY,
+        pageOverride = 1,
+        clearBeforeScan = false,
+      )
+    }
+  }
+
   fun updateSearchQuery(query: String) {
     _filters.value = _filters.value.copy(searchQuery = query)
+    resetVisibleLimit()
   }
 
   fun toggleOfflineOnly() {
     _filters.value = _filters.value.copy(offlineOnly = !_filters.value.offlineOnly)
+    resetVisibleLimit()
   }
 
   fun toggleBtControllerOnly() {
@@ -590,10 +714,12 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         btControllerOnly = next,
         controllerFilter = if (next) ControllerFilter.FULL_BLUETOOTH else ControllerFilter.ALL,
       )
+    resetVisibleLimit()
   }
 
   fun toggleIndieOnly() {
     _filters.value = _filters.value.copy(indieOnly = !_filters.value.indieOnly)
+    resetVisibleLimit()
   }
 
   fun toggleFreeOnly() {
@@ -603,10 +729,12 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         freeOnly = next,
         priceFilter = if (next) PriceFilter.FREE_ONLY else PriceFilter.ALL,
       )
+    resetVisibleLimit()
   }
 
   fun toggleHideRegionLocked() {
     _filters.value = _filters.value.copy(hideRegionLocked = !_filters.value.hideRegionLocked)
+    resetVisibleLimit()
   }
 
   fun toggleNotOnGooglePlayOnly() {
@@ -616,6 +744,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         notOnGooglePlayOnly = next,
         playStoreFilter = if (next) PlayStoreFilter.NOT_ON_GOOGLE_PLAY else PlayStoreFilter.ALL,
       )
+    resetVisibleLimit()
   }
 
   fun selectPlayStoreFilter(filter: PlayStoreFilter) {
@@ -624,6 +753,8 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         playStoreFilter = filter,
         notOnGooglePlayOnly = filter == PlayStoreFilter.NOT_ON_GOOGLE_PLAY,
       )
+    resetVisibleLimit()
+    maybeBoostGooglePlayDiscovery(filter == PlayStoreFilter.ON_GOOGLE_PLAY)
   }
 
   fun selectControllerFilter(filter: ControllerFilter) {
@@ -632,6 +763,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         controllerFilter = filter,
         btControllerOnly = filter == ControllerFilter.FULL_BLUETOOTH,
       )
+    resetVisibleLimit()
   }
 
   fun selectPriceFilter(filter: PriceFilter) {
@@ -649,6 +781,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         minPriceDollars = minD,
         maxPriceDollars = maxD,
       )
+    resetVisibleLimit()
   }
 
   fun setPriceRange(minDollars: Int, maxDollars: Int) {
@@ -669,62 +802,75 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         priceFilter = inferredPreset,
         freeOnly = clampedMin == 0 && clampedMax == 0,
       )
+    resetVisibleLimit()
   }
 
   fun selectMinRatingFilter(filter: MinRatingFilter) {
     _filters.value = _filters.value.copy(minRatingFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectStorageFilter(filter: StorageSizeFilter) {
     _filters.value = _filters.value.copy(storageFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectPictureFilter(filter: PictureFilter) {
     _filters.value = _filters.value.copy(pictureFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectDimensionFilter(filter: DimensionFilter) {
     _filters.value = _filters.value.copy(dimensionFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectOrientationFilter(filter: OrientationFilter) {
     _filters.value = _filters.value.copy(orientationFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectContentRatingFilter(filter: ContentRatingFilter) {
     _filters.value = _filters.value.copy(contentRatingFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectPixelArtFilter(filter: PixelArtFilter) {
     _filters.value = _filters.value.copy(pixelArtFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectGachaFilter(filter: GachaFilter) {
     _filters.value = _filters.value.copy(gachaFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectIapFilter(filter: IapFilter) {
     _filters.value = _filters.value.copy(iapFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectAdsFilter(filter: AdsFilter) {
     _filters.value = _filters.value.copy(adsFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectSpecIntensityFilter(filter: SpecIntensityFilter) {
     _filters.value = _filters.value.copy(specIntensityFilter = filter)
+    resetVisibleLimit()
   }
 
   fun selectSource(source: SourcePlatform?) {
-    _filters.value =
-      _filters.value.copy(
-        selectedSource = if (_filters.value.selectedSource == source) null else source
-      )
+    val nextSource = if (_filters.value.selectedSource == source) null else source
+    _filters.value = _filters.value.copy(selectedSource = nextSource)
+    resetVisibleLimit()
+    maybeBoostGooglePlayDiscovery(nextSource == SourcePlatform.GOOGLE_PLAY)
   }
 
   fun selectGenre(genre: GameGenre?) {
     if (genre == null) {
       _filters.value = _filters.value.copy(selectedGenre = null, selectedGenres = emptySet())
+      resetVisibleLimit()
       return
     }
     toggleGenre(genre)
@@ -741,6 +887,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         selectedGenre = current.singleOrNull(),
         selectedGenres = current,
       )
+    resetVisibleLimit()
   }
 
   fun toggleStyle(style: GameStyle) {
@@ -749,6 +896,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       current.remove(style)
     }
     _filters.value = _filters.value.copy(selectedStyles = current)
+    resetVisibleLimit()
   }
 
   fun toggleLanguage(language: GameLanguage) {
@@ -757,22 +905,105 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       current.remove(language)
     }
     _filters.value = _filters.value.copy(selectedLanguages = current)
+    resetVisibleLimit()
   }
 
   fun setSortOption(option: SortOption) {
     _filters.value = _filters.value.copy(sortOption = option)
+    resetVisibleLimit()
   }
 
   fun clearFilters() {
     _filters.value = StoreFilterState()
+    resetVisibleLimit()
+  }
+
+  fun openStoreFilteredByGenre(genre: GameGenre) {
+    _filters.value = StoreFilterState(selectedGenre = genre, selectedGenres = setOf(genre))
+    resetVisibleLimit()
+    _selectedGameId.value = null
+    _selectedTab.value = StoreTab.STORE
+  }
+
+  fun openStoreFilteredByStyle(style: GameStyle) {
+    _filters.value = StoreFilterState(selectedStyles = setOf(style))
+    resetVisibleLimit()
+    _selectedGameId.value = null
+    _selectedTab.value = StoreTab.STORE
+  }
+
+  fun openStoreFilteredBySource(source: SourcePlatform) {
+    _filters.value = StoreFilterState(selectedSource = source)
+    resetVisibleLimit()
+    _selectedGameId.value = null
+    _selectedTab.value = StoreTab.STORE
+    maybeBoostGooglePlayDiscovery(source == SourcePlatform.GOOGLE_PLAY)
+  }
+
+  fun openStoreFilteredByLanguage(language: GameLanguage) {
+    _filters.value = StoreFilterState(selectedLanguages = setOf(language))
+    resetVisibleLimit()
+    _selectedGameId.value = null
+    _selectedTab.value = StoreTab.STORE
+  }
+
+  fun addCustomGame(
+    title: String,
+    developer: String,
+    creatorUrl: String,
+    genre: GameGenre,
+    style: GameStyle,
+    language: GameLanguage,
+    source: SourcePlatform,
+    controllerSupport: ControllerSupport,
+    isOfflinePlayable: Boolean,
+    priceDollarsText: String,
+    minRamGb: Int,
+    storageMb: Int,
+  ) {
+    val game =
+      createCustomAndroidGame(
+        title = title,
+        developer = developer,
+        creatorUrl = creatorUrl,
+        genre = genre,
+        style = style,
+        language = language,
+        source = source,
+        controllerSupport = controllerSupport,
+        isOfflinePlayable = isOfflinePlayable,
+        priceDollarsText = priceDollarsText,
+        minRamGb = minRamGb,
+        storageMb = storageMb,
+      )
+    viewModelScope.launch {
+      repository.saveCustomGameToStash(game)
+      val current = _discoveredGames.value.filterNot { it.id == game.id }
+      _discoveredGames.value = listOf(game) + current
+      if (!isOfflinePlayable && !uiState.value.personalization.includeOnlineGames) {
+        PersonalizationPreferences.setIncludeOnlineGames(getApplication(), true)
+      }
+    }
+  }
+
+  fun deleteCustomGame(gameId: String) {
+    viewModelScope.launch {
+      repository.deleteCustomGame(gameId)
+      _discoveredGames.value = _discoveredGames.value.filterNot { it.id == gameId }
+      if (_selectedGameId.value == gameId) {
+        _selectedGameId.value = null
+      }
+    }
   }
 
   fun toggleWishlist(gameId: String) {
-    viewModelScope.launch { repository.toggleWishlist(gameId) }
+    val snapshot = _discoveredGames.value.firstOrNull { it.id == gameId }
+    viewModelScope.launch { repository.toggleWishlist(gameId, snapshot) }
   }
 
   fun addToVault(gameId: String) {
-    viewModelScope.launch { repository.addToVault(gameId) }
+    val snapshot = _discoveredGames.value.firstOrNull { it.id == gameId }
+    viewModelScope.launch { repository.addToVault(gameId, snapshot) }
   }
 
   fun removeFromVault(gameId: String) {
@@ -802,9 +1033,14 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         )
       val res = DownloadFolderManager.downloadToDestination(getApplication(), game, dest)
       res.fold(
-        onSuccess = { path ->
-          repository.addToVault(game.id)
-          _downloadProgress.value = DownloadProgressState.Completed(game.id, path)
+        onSuccess = { saved ->
+          repository.addToVault(game.id, game)
+          _downloadProgress.value =
+            DownloadProgressState.Completed(
+              gameId = game.id,
+              savedLocation = saved.savedLocation,
+              savedUriString = saved.savedUriString,
+            )
         },
         onFailure = { err ->
           _downloadProgress.value =
@@ -856,6 +1092,124 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   }
 
   companion object {
+
+    const val STORE_LOAD_BATCH_SIZE = 50
+
+    fun nextVisibleBatchLimit(
+      currentLimit: Int,
+      totalMatching: Int,
+      batchSize: Int = STORE_LOAD_BATCH_SIZE,
+    ): Int {
+      return if (currentLimit < totalMatching) {
+        currentLimit + batchSize
+      } else {
+        currentLimit
+      }
+    }
+
+    fun createCustomAndroidGame(
+      title: String,
+      developer: String,
+      creatorUrl: String,
+      genre: GameGenre,
+      style: GameStyle,
+      language: GameLanguage,
+      source: SourcePlatform,
+      controllerSupport: ControllerSupport,
+      isOfflinePlayable: Boolean,
+      priceDollarsText: String,
+      minRamGb: Int = 2,
+      storageMb: Int = 180,
+    ): LocalGame {
+      val cleanTitle = title.trim().ifBlank { "Custom Android Indie Game" }
+      val cleanDev = developer.trim().ifBlank { "Indie Creator" }
+      val cleanUrl =
+        creatorUrl.trim().let { raw ->
+          when {
+            raw.isBlank() -> "https://itch.io/games/platform-android"
+            raw.startsWith("http://") || raw.startsWith("https://") -> raw
+            else -> "https://$raw"
+          }
+        }
+      val parsedPrice =
+        priceDollarsText.trim().replace("$", "").toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+      val priceCents = (parsedPrice * 100).toInt()
+      val isDirectApk = cleanUrl.endsWith(".apk", ignoreCase = true)
+      val paymentMethod =
+        when (source) {
+          SourcePlatform.GOOGLE_PLAY -> CreatorPaymentMethod.GOOGLE_PLAY_BILLING
+          SourcePlatform.EPIC_GAMES -> CreatorPaymentMethod.EPIC_GAMES_STORE
+          SourcePlatform.ITCH_IO -> CreatorPaymentMethod.ITCH_PAY_WHAT_YOU_WANT
+          SourcePlatform.PATREON -> CreatorPaymentMethod.PATREON_TIER
+          SourcePlatform.KO_FI -> CreatorPaymentMethod.KOFI_PAYPAL
+          else ->
+            if (priceCents == 0) CreatorPaymentMethod.FREE_OPEN_SOURCE
+            else CreatorPaymentMethod.STRIPE_DIRECT
+        }
+      val safeId =
+        "custom_${cleanTitle.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(24)}_${System.currentTimeMillis()}"
+
+      return LocalGame(
+        id = safeId,
+        title = cleanTitle.take(72),
+        developer = cleanDev.take(48),
+        isIndie = true,
+        controllerSupport = controllerSupport,
+        isOfflinePlayable = isOfflinePlayable,
+        isCloudGame = false,
+        networkNote =
+          if (isOfflinePlayable) "User-Added Offline Android Release"
+          else "User-Added Online Android Release",
+        priceCents = priceCents,
+        genre = genre,
+        styles = setOf(style),
+        dimension = if (style == GameStyle.STYLIZED_3D || style == GameStyle.REALISTIC) GameDimension.THREE_D else GameDimension.TWO_D,
+        screenOrientation = ScreenOrientationMode.LANDSCAPE,
+        contentRating = ContentRating.EVERYONE,
+        isPixelArt = style == GameStyle.PIXEL_ART,
+        rating = 5.0f,
+        reviewCount = 1,
+        releaseYear = 2026,
+        shortTagline = "Custom Android title saved to your SweetBytes stash (${source.label}).",
+        description = "Added manually to SweetBytes from ${source.label}: $cleanUrl",
+        specs =
+          GameSpecs(
+            minRamGb = minRamGb.coerceIn(1, 16),
+            recRamGb = (minRamGb + 2).coerceIn(2, 16),
+            storageMb = storageMb.coerceIn(10, 12_000),
+            estimatedTotalStorageMb = (storageMb.coerceIn(10, 12_000) * 1.15).toInt(),
+            minAndroidSdk = 24,
+            minAndroidLabel = "Android 7.0+",
+            minSocTier = "ARM64 Android",
+            graphicsApi = "Vulkan / OpenGL ES 3.0+",
+            targetFps = "60 FPS",
+            testedControllers =
+              if (controllerSupport == ControllerSupport.FULL_BLUETOOTH) listOf("Bluetooth Controller")
+              else listOf("Touch / Basic Pad"),
+            controllerFeatures = listOf("Custom User Entry", source.label),
+          ),
+        creatorImageUrls = emptyList(),
+        hasAndroidVersion = true,
+        supportedPlatforms = listOf("Android"),
+        primarySource = source,
+        alsoOnGooglePlay = source == SourcePlatform.GOOGLE_PLAY,
+        paymentMethod = paymentMethod,
+        paymentSummary =
+          if (priceCents == 0) "Free • ${source.label}"
+          else "${source.label} (${String.format(java.util.Locale.US, "$%.2f", priceCents / 100.0)})",
+        originCountry = "User Added",
+        regionCode = "GLOBAL",
+        isRegionLocked = false,
+        regionNote = "Custom Local Entry",
+        creatorUrl = cleanUrl,
+        playStoreUrl = if (source == SourcePlatform.GOOGLE_PLAY) cleanUrl else null,
+        downloadAssetUrl = if (isDirectApk) cleanUrl else null,
+        downloadFileName =
+          if (isDirectApk) cleanUrl.substringAfterLast('/').ifBlank { "$safeId.apk" }
+          else "${safeId}_package.json",
+        supportedLanguages = setOf(language),
+      )
+    }
 
     fun pickRandomGameWithSmallDevPreference(
       games: List<LocalGame>,
@@ -995,11 +1349,17 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
           addAll(filters.selectedGenres)
           filters.selectedGenre?.let { add(it) }
         }
+      val isGooglePlaySelected =
+        filters.selectedSource == SourcePlatform.GOOGLE_PLAY ||
+          (filters.playStoreFilter == PlayStoreFilter.ON_GOOGLE_PLAY && !filters.notOnGooglePlayOnly)
       val filtered =
         source.filter { game ->
           val matchesAndroid = game.hasAndroidVersion
           val matchesCloud = includeCloudGames || !game.isCloudGame
-          val matchesOnline = includeOnlineGames || !game.isOnlineOnly
+          val matchesOnline =
+            includeOnlineGames ||
+              !game.isOnlineOnly ||
+              (isGooglePlaySelected && game.isOnGooglePlay)
           val matchesQuery =
             query.isEmpty() ||
               game.title.contains(query, ignoreCase = true) ||
@@ -1177,6 +1537,8 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         SortOption.PRIORITY ->
           filtered.sortedWith(
             compareBy<LocalGame> { it.storePriorityTier }
+              .thenByDescending { it.hasDirectApk }
+              .thenByDescending { it.hasPictures }
               .thenByDescending { it.rating }
               .thenBy { it.priceCents }
           )

@@ -248,14 +248,21 @@ enum class SourcePlatform(val label: String) {
   GITHUB("GitHub"),
   ITCH_IO("Itch.io"),
   EPIC_GAMES("Epic Games"),
+  GOOGLE_PLAY("Google Play"),
   TAPTAP("TapTap"),
   MINIREVIEW("MiniReview"),
   UPTODOWN("Uptodown"),
   QOOAPP("QooApp"),
   APKPURE("APKPure"),
+  APTOIDE("Aptoide"),
+  APPBRAIN("AppBrain"),
+  APKCOMBO("APKCombo"),
+  APKMIRROR("APKMirror"),
+  INDIEDB("IndieDB"),
+  POCKET_GAMER("Pocket Gamer"),
+  DROIDGAMERS("DroidGamers"),
   FDROID("F-Droid"),
   IZZY_ON_DROID("IzzyOnDroid"),
-  GOOGLE_PLAY("Google Play"),
   PATREON("Patreon"),
   KO_FI("Ko-fi"),
   GITLAB("GitLab"),
@@ -382,6 +389,12 @@ data class LocalGame(
   val hasPictures: Boolean
     get() = creatorImageUrls.isNotEmpty()
 
+  val hasDirectApk: Boolean
+    get() =
+      !downloadAssetUrl.isNullOrBlank() &&
+        (downloadAssetUrl.contains(".apk", ignoreCase = true) ||
+          downloadFileName.endsWith(".apk", ignoreCase = true))
+
   val isOnlineOnly: Boolean
     get() = !isCloudGame && !isOfflinePlayable
 
@@ -420,7 +433,8 @@ data class LocalGame(
     get() =
       primarySource == SourcePlatform.GOOGLE_PLAY ||
         alsoOnGooglePlay ||
-        SourcePlatform.GOOGLE_PLAY in additionalSources
+        SourcePlatform.GOOGLE_PLAY in additionalSources ||
+        !playStoreUrl.isNullOrBlank()
 
   val formattedPrice: String
     get() =

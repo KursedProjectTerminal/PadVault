@@ -19,8 +19,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.OpenInNew
@@ -48,12 +50,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.GameUserState
 import com.example.data.PersonalizationSettings
 import com.example.download.DownloadDestination
+import com.example.download.DownloadFolderManager
 import com.example.hardware.DeviceHardwareProfile
 import com.example.model.AppThemeMode
 import com.example.model.LocalGame
@@ -70,6 +74,7 @@ private enum class VaultSubTab(val label: String) {
 fun VaultScreen(
   allGames: List<LocalGame>,
   userStates: Map<String, GameUserState>,
+  customGameIds: Set<String>,
   deviceProfile: DeviceHardwareProfile?,
   personalization: PersonalizationSettings,
   playImportFeedback: String?,
@@ -84,12 +89,15 @@ fun VaultScreen(
   onImportPlayTakeout: () -> Unit,
   onChooseDownloadFolder: () -> Unit,
   onResetDownloadFolder: () -> Unit,
+  onOpenAddCustomGame: () -> Unit,
+  onDeleteCustomGame: (String) -> Unit,
   onOpenGame: (String) -> Unit,
   onToggleWishlist: (String) -> Unit,
   onExploreStore: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val cs = MaterialTheme.colorScheme
+  val context = LocalContext.current
   var vaultOfflineOnly by remember { mutableStateOf(false) }
   var selectedSubTab by remember { mutableStateOf(VaultSubTab.STASH) }
 
@@ -552,6 +560,12 @@ fun VaultScreen(
               }
             }
             Row {
+              TextButton(
+                onClick = { DownloadFolderManager.openDownloadFolder(context, downloadDestination) },
+                modifier = Modifier.testTag("vault_open_folder_button"),
+              ) {
+                Text("Open", color = cs.secondary)
+              }
               if (downloadDestination.treeUriString != null) {
                 TextButton(onClick = onResetDownloadFolder) {
                   Text("Default", color = cs.onSurfaceVariant)
@@ -565,6 +579,18 @@ fun VaultScreen(
               }
             }
           }
+        }
+      }
+
+      item(key = "vault_add_custom_game_bar") {
+        OutlinedButton(
+          onClick = onOpenAddCustomGame,
+          border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.65f)),
+          modifier = Modifier.fillMaxWidth().testTag("vault_add_custom_game_button"),
+        ) {
+          Icon(Icons.Rounded.Add, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Add Custom Android Game / Creator Link", color = cs.primary, fontWeight = FontWeight.SemiBold)
         }
       }
 
@@ -630,13 +656,35 @@ fun VaultScreen(
 
           items(inVaultGames, key = { "vault_${it.id}" }) { game ->
             val state = userStates[game.id] ?: GameUserState()
-            GameStoreCard(
-              game = game,
-              userState = state,
-              deviceProfile = deviceProfile,
-              onClick = { onOpenGame(game.id) },
-              onToggleWishlist = { onToggleWishlist(game.id) },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              GameStoreCard(
+                game = game,
+                userState = state,
+                deviceProfile = deviceProfile,
+                onClick = { onOpenGame(game.id) },
+                onToggleWishlist = { onToggleWishlist(game.id) },
+              )
+              if (game.id in customGameIds) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.End,
+                ) {
+                  TextButton(
+                    onClick = { onDeleteCustomGame(game.id) },
+                    modifier = Modifier.testTag("delete_custom_game_${game.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.DeleteOutline,
+                      contentDescription = null,
+                      tint = cs.secondary,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Remove Custom Entry", color = cs.secondary)
+                  }
+                }
+              }
+            }
           }
         }
 

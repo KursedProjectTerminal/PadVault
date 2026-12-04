@@ -25,4 +25,17 @@ interface VaultDao {
 
   @Query("DELETE FROM user_reviews WHERE id = :reviewId")
   suspend fun deleteReviewById(reviewId: String)
+
+  @Query("SELECT * FROM cached_games ORDER BY isUserCustom DESC, updatedAt DESC")
+  fun observeCachedGames(): Flow<List<CachedGameEntity>>
+
+  @Query("SELECT * FROM cached_games ORDER BY isUserCustom DESC, updatedAt DESC")
+  suspend fun getCachedGamesOnce(): List<CachedGameEntity>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun upsertCachedGames(games: List<CachedGameEntity>)
+
+  @Query("DELETE FROM cached_games WHERE gameId = :gameId")
+  suspend fun deleteCachedGame(gameId: String)
 }
+

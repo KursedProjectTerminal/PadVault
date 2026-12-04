@@ -1,5 +1,6 @@
 package com.example.download
 
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,10 +26,19 @@ data class DownloadDestination(
   val displayLabel: String = "App Downloads (Default)",
 )
 
+data class SavedDownloadResult(
+  val savedLocation: String,
+  val savedUriString: String? = null,
+)
+
 sealed interface DownloadProgressState {
   data object Idle : DownloadProgressState
   data class Downloading(val gameId: String, val message: String) : DownloadProgressState
-  data class Completed(val gameId: String, val savedLocation: String) : DownloadProgressState
+  data class Completed(
+    val gameId: String,
+    val savedLocation: String,
+    val savedUriString: String? = null,
+  ) : DownloadProgressState
   data class Failed(val gameId: String, val error: String) : DownloadProgressState
 }
 
@@ -77,7 +87,7 @@ object DownloadFolderManager {
     context: Context,
     game: LocalGame,
     destination: DownloadDestination,
-  ): Result<String> =
+  ): Result<SavedDownloadResult> =
     withContext(Dispatchers.IO) {
       runCatching {
         val assetUrl = game.downloadAssetUrl
@@ -140,17 +150,75 @@ object DownloadFolderManager {
             bytesProvider(out)
           } ?: throw IllegalStateException("Cannot write to selected folder")
 
-          "${destination.displayLabel}/$fileName"
+          SavedDownloadResult(
+            savedLocation = "${destination.displayLabel}/$fileName",
+            savedUriString = createdUri.toString(),
+          )
         } else {
           val baseDir =
             context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
           val targetDir = File(baseDir, "SweetBytes").apply { mkdirs() }
           val outFile = File(targetDir, fileName)
           outFile.outputStream().use { out -> bytesProvider(out) }
-          "App Downloads/SweetBytes/$fileName"
+          SavedDownloadResult(
+            savedLocation = "App Downloads/SweetBytes/$fileName",
+            savedUriString = null,
+          )
         }
       }
     }
+
+  fun openDownloadFolder(context: Context, destination: DownloadDestination) {
+    val treeUriString = destination.treeUriString
+    if (treeUriString != null) {
+      val treeUri = Uri.parse(treeUriString)
+      val docUri =
+        runCatching {
+          DocumentsContract.buildDocumentUriUsingTree(
+            treeUri,
+            DocumentsContract.getTreeDocumentId(treeUri),
+          )
+        }.getOrDefault(treeUri)
+      val opened =
+        runCatching {
+          context.startActivity(
+            Intent(Intent.ACTION_VIEW, docUri).apply {
+              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+          )
+          true
+        }.getOrDefault(false)
+      if (opened) return
+    }
+
+    runCatching {
+      context.startActivity(
+        Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+      )
+    }
+  }
+
+  fun openSavedFileOrFolder(
+    context: Context,
+    savedUriString: String?,
+    destination: DownloadDestination,
+  ) {
+    if (!savedUriString.isNullOrBlank()) {
+      val opened =
+        runCatching {
+          context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(savedUriString)).apply {
+              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+          )
+          true
+        }.getOrDefault(false)
+      if (opened) return
+    }
+    openDownloadFolder(context, destination)
+  }
 
   private fun extractFriendlyFolderName(uri: Uri): String {
     val rawDocId =
