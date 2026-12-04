@@ -49,6 +49,7 @@ import com.example.model.SpecIntensityFilter
 import com.example.model.StorageSizeFilter
 import com.example.network.DiscoveryInference
 import com.example.network.MultiSourceDiscoveryClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
 
 enum class StoreTab(val label: String) {
@@ -171,6 +174,7 @@ data class PadVaultUiState(
   val downloadProgress: DownloadProgressState = DownloadProgressState.Idle,
   val voiceRecorderState: VoiceRecorderState = VoiceRecorderState(),
   val playImportFeedback: String? = null,
+  val isLoadingGameplayVideo: Boolean = false,
 ) {
   val displayedGames: List<LocalGame>
     get() = filteredGames.take(visibleGameLimit)
@@ -214,8 +218,11 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
   private val _playImportFeedback = MutableStateFlow<String?>(null)
   private val _discoveryPage = MutableStateFlow(1)
   private val _visibleGameLimit = MutableStateFlow(STORE_LOAD_BATCH_SIZE)
+  private val _loadingGameplayVideoGameId = MutableStateFlow<String?>(null)
 
   private var discoveryJob: Job? = null
+  private var gameplayVideoJob: Job? = null
+  private val discoveryMergeMutex = Mutex()
 
   private val inputDeviceListener =
     object : InputManager.InputDeviceListener {
@@ -262,6 +269,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       _isPullRefreshing,
       _discoveryPage,
       _visibleGameLimit,
+      _loadingGameplayVideoGameId,
     ) { values -> values }
 
   val uiState: StateFlow<PadVaultUiState> =
@@ -300,6 +308,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
       val isPullRefreshing = inner[9] as Boolean
       val discoveryPage = inner[10] as Int
       val visibleGameLimit = inner[11] as Int
+      val loadingVideoGameId = inner[12] as String?
 
       val filtered =
         applyFiltersAndSort(
@@ -352,6 +361,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
         downloadProgress = dlProgress,
         voiceRecorderState = voiceState,
         playImportFeedback = importFeedback,
+        isLoadingGameplayVideo = gameId != null && loadingVideoGameId == gameId,
       )
     }.stateIn(
       scope = viewModelScope,
@@ -414,32 +424,44 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               page = pageOverride,
               focusSource = focusSource,
             ) { sourceName, batch ->
-              val mergedMap = LinkedHashMap<String, LocalGame>()
-              for (g in _discoveredGames.value) {
-                if (g.hasAndroidVersion) mergedMap[g.id] = g
-              }
-              for (g in batch) {
-                if (!g.hasAndroidVersion) continue
-                if (!DiscoveryInference.isPureAndroidGameNotMod(g.title, "${g.shortTagline} ${g.description}")) continue
-                val existing = mergedMap[g.id]
-                if (existing == null ||
-                  g.creatorImageUrls.size > existing.creatorImageUrls.size ||
-                  g.aggregatedReviews.size > existing.aggregatedReviews.size ||
-                  g.description.length > existing.description.length + 20
-                ) {
-                  mergedMap[g.id] = g
+              discoveryMergeMutex.withLock {
+                val mergedMap = LinkedHashMap<String, LocalGame>()
+                for (g in _discoveredGames.value) {
+                  if (g.hasAndroidVersion) mergedMap[g.id] = g
                 }
-              }
-              val merged = mergedMap.values.toList()
-              _discoveredGames.value = merged
-              if (_currentRandomGameId.value == null && merged.isNotEmpty()) {
-                val eligible =
-                  merged.filter { g ->
-                    (includeCloud || !g.isCloudGame) && (includeOnline || !g.isOnlineOnly)
+                for (g in batch) {
+                  if (!g.hasAndroidVersion) continue
+                  if (!DiscoveryInference.isPureAndroidGameNotMod(g.title, "${g.shortTagline} ${g.description}")) continue
+                  val existing = mergedMap[g.id]
+                  if (existing == null) {
+                    mergedMap[g.id] = g
+                  } else if (
+                    g.creatorImageUrls.size > existing.creatorImageUrls.size ||
+                    g.gameplayVideoUrls.size > existing.gameplayVideoUrls.size ||
+                    g.aggregatedReviews.size > existing.aggregatedReviews.size ||
+                    g.description.length > existing.description.length + 20
+                  ) {
+                    val preservedVideos =
+                      if (g.gameplayVideoUrls.isNotEmpty()) g.gameplayVideoUrls
+                      else existing.gameplayVideoUrls
+                    val preservedVideoThumb =
+                      g.gameplayVideoThumbnailUrl ?: existing.gameplayVideoThumbnailUrl
+                    mergedMap[g.id] =
+                      g.copy(
+                        gameplayVideoUrls = preservedVideos,
+                        gameplayVideoThumbnailUrl = preservedVideoThumb,
+                      )
                   }
-                _currentRandomGameId.value = pickRandomGameWithSmallDevPreference(eligible)?.id
-              }
-              synchronized(completedSources) {
+                }
+                val merged = mergedMap.values.toList()
+                _discoveredGames.value = merged
+                if (_currentRandomGameId.value == null && merged.isNotEmpty()) {
+                  val eligible =
+                    merged.filter { g ->
+                      (includeCloud || !g.isCloudGame) && (includeOnline || !g.isOnlineOnly)
+                    }
+                  _currentRandomGameId.value = pickRandomGameWithSmallDevPreference(eligible)?.id
+                }
                 if (sourceName !in completedSources) completedSources.add(sourceName)
                 _liveDiscoveryState.value =
                   LiveDiscoveryState.Loading(
@@ -474,6 +496,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               }
             },
             onFailure = { err ->
+              if (err is CancellationException) throw err
               if (_discoveredGames.value.isNotEmpty()) {
                 _liveDiscoveryState.value =
                   LiveDiscoveryState.Ready(
@@ -488,6 +511,8 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               }
             },
           )
+        } catch (ce: CancellationException) {
+          throw ce
         } finally {
           _isPullRefreshing.value = false
         }
@@ -673,11 +698,48 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
     voiceReviewManager.stopPlayback()
     _downloadProgress.value = DownloadProgressState.Idle
     _selectedGameId.value = gameId
+
+    val currentGame = _discoveredGames.value.firstOrNull { it.id == gameId }
+    gameplayVideoJob?.cancel()
+    if (currentGame != null && currentGame.gameplayVideoUrls.isEmpty()) {
+      _loadingGameplayVideoGameId.value = gameId
+      gameplayVideoJob =
+        viewModelScope.launch {
+          try {
+            val (videos, thumb) =
+              runCatching { MultiSourceDiscoveryClient.fetchGameplayVideosForGame(currentGame) }
+                .getOrDefault(emptyList<String>() to null)
+            if (videos.isNotEmpty()) {
+              discoveryMergeMutex.withLock {
+                _discoveredGames.value =
+                  _discoveredGames.value.map { g ->
+                    if (g.id == gameId) {
+                      g.copy(
+                        gameplayVideoUrls = videos,
+                        gameplayVideoThumbnailUrl = thumb ?: g.gameplayVideoThumbnailUrl,
+                      )
+                    } else {
+                      g
+                    }
+                  }
+              }
+            }
+          } finally {
+            if (_loadingGameplayVideoGameId.value == gameId) {
+              _loadingGameplayVideoGameId.value = null
+            }
+          }
+        }
+    } else {
+      _loadingGameplayVideoGameId.value = null
+    }
   }
 
   fun closeGameDetail() {
     voiceReviewManager.stopPlayback()
     voiceReviewManager.cancelRecording()
+    gameplayVideoJob?.cancel()
+    _loadingGameplayVideoGameId.value = null
     _selectedGameId.value = null
   }
 
@@ -1435,6 +1497,7 @@ class PadVaultViewModel(application: Application) : AndroidViewModel(application
               PictureFilter.ALL -> true
               PictureFilter.WITH_PICTURES -> game.hasPictures
               PictureFilter.NO_PICTURES -> !game.hasPictures
+              PictureFilter.WITH_VIDEO -> game.hasGameplayVideo
             }
           val matchesDimension =
             when (filters.dimensionFilter) {

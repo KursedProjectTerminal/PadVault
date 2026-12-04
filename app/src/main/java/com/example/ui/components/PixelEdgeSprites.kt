@@ -35,356 +35,8 @@ import com.example.model.AppThemeMode
 import com.example.ui.theme.colorSchemeForTheme
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
-
-/**
- * Hand-coded, 100% non-AI 8-bit/16-bit pixel sprite grids (Free / CC0 original pixel art).
- * Drawn crisply via Compose Canvas rectangles with zero external image generation.
- */
-private object PixelSpriteGrids {
-  // 12x10 Cute Donut Cat (Dark Mode) — frame A & frame B (tail & paw bounce)
-  val CAT_A =
-    listOf(
-      "..OO....OO..",
-      ".OWWO..OWWO.",
-      ".OCCCCCCCCO.",
-      ".OCECPPCECO.",
-      ".OCCCCCCCCO.",
-      "..OCCCCCCOO.",
-      ".OCCCCCCCCOO",
-      ".OCCCCCCCC.O",
-      "..OO....OO..",
-      "............",
-    )
-  val CAT_B =
-    listOf(
-      "..OO....OO..",
-      ".OWWO..OWWO.",
-      ".OCCCCCCCCO.",
-      ".OCECPPCECO.",
-      ".OCCCCCCCCO.",
-      "..OCCCCCCOO.",
-      ".OCCCCCCCCOO",
-      "..OCCCCCC.O.",
-      ".OO......OO.",
-      "............",
-    )
-
-  // 12x11 Milkshake Bunny (Light Mode)
-  val BUNNY_A =
-    listOf(
-      "..OO....OO..",
-      "..OPO..OPO..",
-      "..OWO..OWO..",
-      ".OWWWWWWWWO.",
-      ".OWEWPPWEWO.",
-      ".OWWWWWWWWO.",
-      "..OWWWWWWO..",
-      ".OWWWWWWWWO.",
-      "..OW....WO..",
-      "..OO....OO..",
-      "............",
-    )
-  val BUNNY_B =
-    listOf(
-      "..OO....OO..",
-      "..OPO..OPO..",
-      "..OWO..OWO..",
-      ".OWWWWWWWWO.",
-      ".OWEWPPWEWO.",
-      ".OWWWWWWWWO.",
-      ".OWWWWWWWWO.",
-      "..OWWWWWWO..",
-      ".OO......OO.",
-      "............",
-      "............",
-    )
-
-  // 12x10 Detective Duck with deerstalker cap (Duck Detective)
-  val DUCK_A =
-    listOf(
-      "...OOOOOO...",
-      "..OHHHHHHO..",
-      ".OYYYYYYYYO.",
-      ".OYEYYBBBB..",
-      ".OYYYYBBBB..",
-      "..OYYYYYYO..",
-      ".OYYYYYYYYO.",
-      "..OYYYYYYO..",
-      "...OO..OO...",
-      "............",
-    )
-  val DUCK_B =
-    listOf(
-      "...OOOOOO...",
-      "..OHHHHHHO..",
-      ".OYYYYYYYYO.",
-      ".OYEYYBBBB..",
-      ".OYYYYBBBB..",
-      "..OYYYYYYO..",
-      ".OYYYYYYYYO.",
-      "..OYYYYYYO..",
-      "..OO....OO..",
-      "............",
-    )
-
-  // 12x10 Blossom Bee (Pink & Purple Flower)
-  val BEE_A =
-    listOf(
-      "...WW..WW...",
-      "..WWWWWWWW..",
-      "..OYYYYYYO..",
-      ".OYEYOYEYYO.",
-      ".OYYOYYOYYO.",
-      ".OYYOYYOYYO.",
-      "..OYYYYYYO..",
-      "....OOOO....",
-      "............",
-      "............",
-    )
-  val BEE_B =
-    listOf(
-      "............",
-      "..WW....WW..",
-      "..OYYYYYYO..",
-      ".OYEYOYEYYO.",
-      ".OYYOYYOYYO.",
-      ".OYYOYYOYYO.",
-      "..OYYYYYYO..",
-      "....OOOO....",
-      "............",
-      "............",
-    )
-
-  // 12x10 Leaf-Hat Frog (Rainy Frog)
-  val FROG_A =
-    listOf(
-      "..OOOOOOOO..",
-      ".OLLLLLLLL..",
-      "..OGG..GGO..",
-      ".OGEG..GEGO.",
-      ".OGGGGGGGGO.",
-      ".OGPPGGPPGO.",
-      ".OGGGGGGGGO.",
-      "..OG....GO..",
-      ".OO......OO.",
-      "............",
-    )
-  val FROG_B =
-    listOf(
-      "..OOOOOOOO..",
-      ".OLLLLLLLL..",
-      "..OGG..GGO..",
-      ".OGEG..GEGO.",
-      ".OGGGGGGGGO.",
-      ".OGPPGGPPGO.",
-      "..OGGGGGGO..",
-      ".OO......OO.",
-      "............",
-      "............",
-    )
-
-  // 12x10 Teacup Bear having tea time (Cozy Tea Time)
-  val BEAR_A =
-    listOf(
-      ".OO......OO.",
-      "OBBOOOOOOBBO",
-      ".OBBBBBBBBO.",
-      ".OBEBPPBEBO.",
-      ".OBBBBBBBBO.",
-      "..OBBBBBBO..",
-      ".OBBTTTTBBO.",
-      ".OBBTTTTBBO.",
-      "..OO....OO..",
-      "............",
-    )
-  val BEAR_B =
-    listOf(
-      ".OO......OO.",
-      "OBBOOOOOOBBO",
-      ".OBBBBBBBBO.",
-      ".OBEBPPBEBO.",
-      ".OBBBBBBBBO.",
-      ".OBBTTTTBBO.",
-      ".OBBTTTTBBO.",
-      "..OBBBBBBO..",
-      "..OO....OO..",
-      "............",
-    )
-
-  // 10x9 Steaming Pixel Teapot (Cozy Tea Time prop)
-  val TEAPOT_A =
-    listOf(
-      "...S..S...",
-      "....S.....",
-      "...OOOO...",
-      ".OOTTTTOO.",
-      "O.OTTTTTOO",
-      "O.OTTTTTO.",
-      "..OTTTTTO.",
-      "...OOOOO..",
-      "..........",
-    )
-  val TEAPOT_B =
-    listOf(
-      "....S.....",
-      "...S..S...",
-      "...OOOO...",
-      ".OOTTTTOO.",
-      "O.OTTTTTOO",
-      "O.OTTTTTO.",
-      "..OTTTTTO.",
-      "...OOOOO..",
-      "..........",
-    )
-
-  // 12x10 Chef Hamster with chef toque & croissant (Pixel Bakery)
-  val HAMSTER_A =
-    listOf(
-      "...WWWWWW...",
-      "..WWWWWWWW..",
-      ".OCCCCCCCCO.",
-      ".OCECPPCECO.",
-      ".OCCCCCCCCO.",
-      ".OCWWWWWCCO.",
-      ".OCWYYYYWCO.",
-      "..OCCCCCCOO.",
-      "..OO....OO..",
-      "............",
-    )
-  val HAMSTER_B =
-    listOf(
-      "...WWWWWW...",
-      "..WWWWWWWW..",
-      ".OCCCCCCCCO.",
-      ".OCECPPCECO.",
-      ".OCCCCCCCCO.",
-      ".OCWYYYYWCO.",
-      ".OCWWWWWCCO.",
-      "..OCCCCCCOO.",
-      ".OO......OO.",
-      "............",
-    )
-
-  // 12x10 Sleepy Fox (Starlight Campfire)
-  val FOX_A =
-    listOf(
-      ".OO......OO.",
-      ".OFO....OFO.",
-      ".OFFFFFFFFO.",
-      ".OFEFWWFEFO.",
-      ".OFFWWWWFFO.",
-      "..OFFFFFFOO.",
-      ".OFFFFFFFFOO",
-      ".OFFFFFFFFWO",
-      "..OO....OO..",
-      "............",
-    )
-  val FOX_B =
-    listOf(
-      ".OO......OO.",
-      ".OFO....OFO.",
-      ".OFFFFFFFFO.",
-      ".OFEFWWFEFO.",
-      ".OFFWWWWFFO.",
-      "..OFFFFFFOO.",
-      ".OFFFFFFFFWO",
-      ".OFFFFFFFFOO",
-      ".OO......OO.",
-      "............",
-    )
-
-  // 10x9 Pixel Campfire with flickering flames (Starlight Campfire prop)
-  val FIRE_A =
-    listOf(
-      "....YY....",
-      "...YFFY...",
-      "..YFFFFY..",
-      "..FFYYFF..",
-      ".OFFYYFFO.",
-      "..OOOOOO..",
-      ".OBBBBBBO.",
-      "OBB....BBO",
-      "..........",
-    )
-  val FIRE_B =
-    listOf(
-      "...Y..Y...",
-      "...FFFF...",
-      "..FFYYFF..",
-      ".YFFYYFFY.",
-      "..OFFF FO.".replace(" ", "F"),
-      "..OOOOOO..",
-      ".OBBBBBBO.",
-      "OBB....BBO",
-      "..........",
-    )
-
-  // 12x10 Picnic Corgi (Sunny Picnic)
-  val CORGI_A =
-    listOf(
-      ".OO......OO.",
-      ".OFO....OFO.",
-      ".OFFFFFFFFO.",
-      ".OFEFWWFEFO.",
-      ".OFFWWWWFFO.",
-      "..OFFFFFFO..",
-      ".OFFFFWWWWOO",
-      ".OFFFFWWWW.O",
-      "..OO....OO..",
-      "............",
-    )
-  val CORGI_B =
-    listOf(
-      ".OO......OO.",
-      ".OFO....OFO.",
-      ".OFFFFFFFFO.",
-      ".OFEFWWFEFO.",
-      ".OFFWWWWFFO.",
-      "..OFFFFFFO..",
-      ".OFFFFWWWWOO",
-      "..OFFFWWW.O.",
-      ".OO......OO.",
-      "............",
-    )
-
-  // 8x8 Pixel Teacup / Donut / Flower / Ball companion prop
-  val PROP_DONUT =
-    listOf(
-      "..PPPP..",
-      ".PPSSPP.",
-      "PP.OO.PP",
-      "PSO..OSP",
-      "PP.OO.PP",
-      ".PPSSPP.",
-      "..OOOO..",
-      "........",
-    )
-
-  val PROP_FLOWER =
-    listOf(
-      "..PPPP..",
-      ".PPYYPP.",
-      "PPYYYYPP",
-      ".PPYYPP.",
-      "..GGGG..",
-      "...GG...",
-      "..G..G..",
-      "........",
-    )
-
-  val PROP_CUP =
-    listOf(
-      "..S..S..",
-      "........",
-      ".OOOOOO.",
-      "OTTTTTTO",
-      "OTTTTTTO",
-      ".OOOOOO.",
-      "........",
-      "........",
-    )
-}
 
 private fun DrawScope.drawPixelGrid(
   grid: List<String>,
@@ -410,100 +62,243 @@ private fun DrawScope.drawPixelGrid(
   }
 }
 
-private fun spritePaletteFor(mode: AppThemeMode): Map<Char, Color> =
-  when (mode) {
-    AppThemeMode.DARK ->
-      mapOf(
-        'O' to Color(0xFF2B131C),
-        'C' to Color(0xFFFFB84D),
-        'W' to Color(0xFFFFE4C4),
-        'E' to Color(0xFF1F0E14),
-        'P' to Color(0xFFFF6B8B),
-        'S' to Color(0xFF67E8D2),
+private data class ActiveSpritePose(
+  val primaryX: Float,
+  val primaryY: Float,
+  val primaryFlip: Boolean,
+  val companionX: Float,
+  val companionY: Float,
+  val companionFlip: Boolean,
+  val propX: Float,
+  val propY: Float,
+)
+
+private fun computeActivePose(
+  motionStyle: SpriteMotionStyle,
+  patrol: Float,
+  actionCycle: Float,
+  width: Float,
+  bottomY: Float,
+  topY: Float,
+  marginX: Float,
+  spriteW: Float,
+  px: Float,
+): ActiveSpritePose {
+  val pingPong = if (patrol < 0.5f) patrol * 2f else (1f - patrol) * 2f
+  val movingRight = patrol < 0.5f
+  val travel = (width - marginX * 2f - spriteW).coerceAtLeast(12f)
+  val tau = (2.0 * PI).toFloat()
+
+  // Non-linear lively burst progress (sprint -> quick pause/hop -> sprint)
+  val burstOffset = sin(actionCycle * tau * 2f) * (px * 2.2f)
+  val baseX = (marginX + travel * pingPong + burstOffset).coerceIn(marginX, width - marginX - spriteW)
+
+  return when (motionStyle) {
+    SpriteMotionStyle.SPRINT_POUNCE -> {
+      // Cat sprints, leaps high on pounce beats, Mini Kitten trails playfully behind
+      val pouncePhase = (actionCycle * 2f) % 1f
+      val leapY = if (pouncePhase > 0.55f) sin(((pouncePhase - 0.55f) / 0.45f) * PI.toFloat()) * (px * 7.5f) else abs(sin(actionCycle * tau * 3f)) * (px * 2.2f)
+      val followLag = ((pingPong - (if (movingRight) 0.14f else -0.14f)).coerceIn(0f, 1f))
+      val kittenX = marginX + travel * followLag
+      val kittenHop = abs(sin((actionCycle + 0.25f) * tau * 3f)) * (px * 4.5f)
+      val ballBounce = abs(sin(actionCycle * tau * 2f)) * (px * 5f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - leapY,
+        primaryFlip = !movingRight,
+        companionX = kittenX,
+        companionY = bottomY + px * 2f - kittenHop,
+        companionFlip = !movingRight,
+        propX = width - marginX - 9f * px - cos(actionCycle * tau) * (px * 5f),
+        propY = topY + px * 2f - ballBounce * 0.4f,
       )
-    AppThemeMode.LIGHT ->
-      mapOf(
-        'O' to Color(0xFF4F2B34),
-        'W' to Color(0xFFFFF5EE),
-        'P' to Color(0xFFFF7AA2),
-        'E' to Color(0xFF25161A),
-        'S' to Color(0xFF4F6BED),
-        'T' to Color(0xFFFFDCE8),
+    }
+
+    SpriteMotionStyle.HIGH_HOP_FLIP -> {
+      // Bunny does big energetic hops; Baby Chick hops eagerly right alongside
+      val hopArc = abs(sin(actionCycle * tau * 2f)) * (px * 8.5f)
+      val chickX = (marginX + travel * (1f - pingPong)).coerceIn(marginX, width - marginX - spriteW)
+      val chickHop = abs(sin(actionCycle * tau * 4f)) * (px * 4.2f)
+      val ballX = marginX + travel * 0.5f + sin(actionCycle * tau) * (travel * 0.35f)
+      val ballY = topY + abs(cos(actionCycle * tau * 2f)) * (px * 5.5f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - hopArc,
+        primaryFlip = !movingRight,
+        companionX = chickX,
+        companionY = bottomY + px * 2.5f - chickHop,
+        companionFlip = movingRight,
+        propX = ballX,
+        propY = ballY,
       )
-    AppThemeMode.DUCK_DETECTIVE ->
-      mapOf(
-        'O' to Color(0xFF291A0D),
-        'H' to Color(0xFF7B5738),
-        'Y' to Color(0xFFFFD056),
-        'B' to Color(0xFFFF8F5A),
-        'E' to Color(0xFF1A120A),
-        'S' to Color(0xFF5AD8C7),
-        'P' to Color(0xFFFFBF3F),
+    }
+
+    SpriteMotionStyle.DETECTIVE_DASH -> {
+      // Duck Detective dashes & stops to inspect clues while Pixel Hound bounds ahead
+      val dashStep = abs(sin(actionCycle * tau * 3f)) * (px * 3.2f)
+      val houndLead = (pingPong + (if (movingRight) 0.16f else -0.16f)).coerceIn(0f, 1f)
+      val houndX = marginX + travel * houndLead
+      val houndBound = abs(sin(actionCycle * tau * 4f)) * (px * 5.5f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - dashStep,
+        primaryFlip = !movingRight,
+        companionX = houndX,
+        companionY = bottomY + px * 2f - houndBound,
+        companionFlip = !movingRight,
+        propX = width - marginX - 9f * px,
+        propY = topY + sin(actionCycle * tau) * (px * 1.5f),
       )
-    AppThemeMode.PINK_PURPLE_FLOWER ->
-      mapOf(
-        'O' to Color(0xFF2A1238),
-        'Y' to Color(0xFFFFE16B),
-        'W' to Color(0xFFFFE9F7),
-        'E' to Color(0xFF1C0C26),
-        'P' to Color(0xFFFF6EC7),
-        'G' to Color(0xFF7CE8A8),
+    }
+
+    SpriteMotionStyle.FIGURE8_SWOOP -> {
+      // Bee / Crane swoops in wide figure-8 Lissajous arcs while Butterfly dances across the top
+      val figX = marginX + travel * (0.5f + 0.46f * sin(patrol * tau))
+      val figY = bottomY - (px * 5f) + sin(patrol * tau * 2f) * (px * 6.5f)
+      val facingRight = cos(patrol * tau) >= 0f
+      val flyX = marginX + travel * (0.5f + 0.42f * cos(patrol * tau * 1.5f))
+      val flyY = topY + (px * 3f) + sin(patrol * tau * 3f) * (px * 4.5f)
+      ActiveSpritePose(
+        primaryX = figX,
+        primaryY = figY,
+        primaryFlip = !facingRight,
+        companionX = flyX,
+        companionY = flyY,
+        companionFlip = sin(patrol * tau * 1.5f) >= 0f,
+        propX = width - marginX - 9f * px,
+        propY = bottomY + px * 2f,
       )
-    AppThemeMode.RAINY_FROG ->
-      mapOf(
-        'O' to Color(0xFF0E2921),
-        'L' to Color(0xFF43A867),
-        'G' to Color(0xFF6EEB94),
-        'E' to Color(0xFF0C1E18),
-        'P' to Color(0xFFFF96B8),
-        'S' to Color(0xFF79D7FF),
-        'T' to Color(0xFF79D7FF),
+    }
+
+    SpriteMotionStyle.PARABOLIC_LEAP -> {
+      // Frog launches in tall rhythmic leaps with short pond pauses; Dragonfly zips overhead
+      val leapCycle = (actionCycle * 1.5f) % 1f
+      val frogArc = if (leapCycle < 0.65f) sin((leapCycle / 0.65f) * PI.toFloat()) * (px * 10.5f) else 0f
+      val dragonX = marginX + travel * (0.5f + 0.45f * sin(actionCycle * tau))
+      val dragonY = topY + px * 2.5f + cos(actionCycle * tau * 3f) * (px * 3.8f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - frogArc,
+        primaryFlip = !movingRight,
+        companionX = dragonX,
+        companionY = dragonY,
+        companionFlip = cos(actionCycle * tau) < 0f,
+        propX = width - marginX - 9f * px,
+        propY = topY + abs(sin(actionCycle * tau)) * (px * 1.4f),
       )
-    AppThemeMode.COZY_TEA_TIME ->
-      mapOf(
-        'O' to Color(0xFF3A2A1C),
-        'B' to Color(0xFFC68B59),
-        'E' to Color(0xFF261B12),
-        'P' to Color(0xFFE58A98),
-        'T' to Color(0xFF6BA878),
-        'S' to Color(0xFFFFFFFF),
+    }
+
+    SpriteMotionStyle.TEA_TIME_SCAMPER -> {
+      // Tea Bear trots back and forth to the steaming teapot while Calico Kitty hops eagerly
+      val trotHop = abs(sin(actionCycle * tau * 3f)) * (px * 3.8f)
+      val kittyX = marginX + travel * (1f - pingPong)
+      val kittyBounce = abs(sin((actionCycle + 0.3f) * tau * 3.5f)) * (px * 5.2f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - trotHop,
+        primaryFlip = !movingRight,
+        companionX = kittyX,
+        companionY = bottomY + px * 2f - kittyBounce,
+        companionFlip = movingRight,
+        propX = width - marginX - 10f * px,
+        propY = topY + sin(actionCycle * tau * 2f) * (px * 1.2f),
       )
-    AppThemeMode.PIXEL_BAKERY ->
-      mapOf(
-        'O' to Color(0xFF331D14),
-        'W' to Color(0xFFFFF8F0),
-        'C' to Color(0xFFE6A164),
-        'E' to Color(0xFF23130D),
-        'P' to Color(0xFFFF7A9E),
-        'Y' to Color(0xFFFFC95C),
-        'S' to Color(0xFFFFF1D6),
+    }
+
+    SpriteMotionStyle.BAKERY_TOSS -> {
+      // Chef Hamster hustles while tossing a donut/croissant high in an arc; Baker Mouse scurries
+      val hustle = abs(sin(actionCycle * tau * 4f)) * (px * 3.5f)
+      val mouseX = marginX + travel * (0.5f + 0.44f * sin(patrol * tau * 2f))
+      val mouseHop = abs(sin(actionCycle * tau * 5f)) * (px * 3.0f)
+      val tossArc = abs(sin(actionCycle * tau * 1.5f)) * (px * 9.5f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - hustle,
+        primaryFlip = !movingRight,
+        companionX = mouseX,
+        companionY = bottomY + px * 2.8f - mouseHop,
+        companionFlip = cos(patrol * tau * 2f) < 0f,
+        propX = (baseX + (if (movingRight) px * 9f else -px * 5f)).coerceIn(marginX, width - marginX - 8f * px),
+        propY = bottomY - px * 4f - tossArc,
       )
-    AppThemeMode.STARLIGHT_CAMPFIRE ->
-      mapOf(
-        'O' to Color(0xFF161C33),
-        'F' to Color(0xFFFF883E),
-        'W' to Color(0xFFFFF5E6),
-        'E' to Color(0xFF121629),
-        'Y' to Color(0xFFFFE074),
-        'B' to Color(0xFF7D4F30),
-        'S' to Color(0xFF7AD6FF),
+    }
+
+    SpriteMotionStyle.FIREFLY_CHASE -> {
+      // Campfire Fox bounds playfully chasing orbiting fireflies above the flickering campfire
+      val boundArc = abs(sin(actionCycle * tau * 2.5f)) * (px * 6.8f)
+      val flyX = (baseX + cos(actionCycle * tau * 1.5f) * (px * 11f)).coerceIn(marginX, width - marginX - 6f * px)
+      val flyY = bottomY - px * 8f + sin(actionCycle * tau * 3f) * (px * 4.5f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - boundArc,
+        primaryFlip = !movingRight,
+        companionX = flyX,
+        companionY = flyY,
+        companionFlip = sin(actionCycle * tau * 1.5f) > 0f,
+        propX = width - marginX - 10f * px,
+        propY = topY + px * 0.5f,
       )
-    AppThemeMode.SUNNY_PICNIC ->
-      mapOf(
-        'O' to Color(0xFF3B2416),
-        'F' to Color(0xFFE59A49),
-        'W' to Color(0xFFFFFBF4),
-        'E' to Color(0xFF26180F),
-        'P' to Color(0xFFE05A47),
-        'G' to Color(0xFF3D9970),
-        'Y' to Color(0xFFFFD859),
-        'S' to Color(0xFFFFFFFF),
+    }
+
+    SpriteMotionStyle.PICNIC_BALL_TOSS -> {
+      // Picnic Corgi & Duckling sprint and volley a bouncing beach ball across the screen
+      val corgiHop = abs(sin(actionCycle * tau * 3.5f)) * (px * 5.2f)
+      val duckX = marginX + travel * (1f - pingPong)
+      val duckHop = abs(sin((actionCycle + 0.4f) * tau * 4f)) * (px * 4.5f)
+      val ballT = abs(sin(actionCycle * tau))
+      val ballX = baseX + (duckX - baseX) * ballT
+      val ballY = bottomY - px * 3f - sin(ballT * PI.toFloat()) * (px * 11f)
+      ActiveSpritePose(
+        primaryX = baseX,
+        primaryY = bottomY - corgiHop,
+        primaryFlip = !movingRight,
+        companionX = duckX,
+        companionY = bottomY + px * 2.5f - duckHop,
+        companionFlip = movingRight,
+        propX = ballX.coerceIn(marginX, width - marginX - 7f * px),
+        propY = ballY,
       )
+    }
+
+    SpriteMotionStyle.GENTLE_HOP_GLIDE -> {
+      // Calm, low-strain rhythmic movement for plain eye-ease themes
+      val gentleStep = abs(sin(actionCycle * tau * 1.5f)) * (px * 3.2f)
+      val compX = marginX + travel * (0.5f + 0.4f * cos(patrol * tau))
+      val compY = topY + px * 2.5f + sin(actionCycle * tau * 2f) * (px * 3.2f)
+      ActiveSpritePose(
+        primaryX = marginX + travel * pingPong,
+        primaryY = bottomY - gentleStep,
+        primaryFlip = !movingRight,
+        companionX = compX,
+        companionY = compY,
+        companionFlip = sin(patrol * tau) > 0f,
+        propX = width - marginX - 9f * px,
+        propY = topY + px,
+      )
+    }
+
+    SpriteMotionStyle.SWIM_WAVE -> {
+      // Smooth sine-wave koi swim across bottom edge + dragonfly skimming top edge
+      val waveY = bottomY - px * 2f + sin(patrol * tau * 3f) * (px * 4.2f)
+      val compX = marginX + travel * (1f - pingPong)
+      val compY = topY + px * 2f + cos(actionCycle * tau * 2f) * (px * 3.0f)
+      ActiveSpritePose(
+        primaryX = marginX + travel * pingPong,
+        primaryY = waveY,
+        primaryFlip = !movingRight,
+        companionX = compX,
+        companionY = compY,
+        companionFlip = movingRight,
+        propX = width - marginX - 9f * px,
+        propY = topY + px,
+      )
+    }
   }
+}
 
 /**
- * Optional, non-interactive cute moving pixel sprites playing around the edges of the screen.
- * 100% hand-coded non-AI pixel art; zero touch interception.
+ * Optional, non-interactive active moving pixel sprites playing around the edges of the screen.
+ * 100% hand-coded non-AI pixel art (Free / CC0); zero touch interception.
  */
 @Composable
 fun PixelEdgeSpritesOverlay(
@@ -513,30 +308,35 @@ fun PixelEdgeSpritesOverlay(
 ) {
   if (!enabled) return
 
+  val bundle = PixelSpriteCatalog.bundleFor(themeMode)
   val transition = rememberInfiniteTransition(label = "pixel_edge_sprites")
+  val patrolDuration = if (themeMode.isPlainEyeEase) 15_000 else 11_000
+  val actionDuration = if (themeMode.isPlainEyeEase) 2_600 else 1_650
+
   val patrolProgress by
     transition.animateFloat(
       initialValue = 0f,
       targetValue = 1f,
       animationSpec = infiniteRepeatable(
-        animation = tween(durationMillis = 16_000, easing = LinearEasing),
+        animation = tween(durationMillis = patrolDuration, easing = LinearEasing),
         repeatMode = RepeatMode.Restart,
       ),
       label = "patrol_progress",
     )
-  val framePhase by
+  val actionCycle by
     transition.animateFloat(
       initialValue = 0f,
       targetValue = 1f,
       animationSpec = infiniteRepeatable(
-        animation = tween(durationMillis = 900, easing = LinearEasing),
+        animation = tween(durationMillis = actionDuration, easing = LinearEasing),
         repeatMode = RepeatMode.Restart,
       ),
-      label = "frame_phase",
+      label = "action_cycle",
     )
 
-  val palette = spritePaletteFor(themeMode)
-  val useFrameB = framePhase >= 0.5f
+  val primaryFrameIdx = (actionCycle * bundle.primaryFrames.size).toInt().coerceIn(0, bundle.primaryFrames.lastIndex)
+  val companionFrameIdx = (actionCycle * bundle.companionFrames.size * 2f).toInt() % bundle.companionFrames.size
+  val propFrameIdx = (actionCycle * bundle.propFrames.size).toInt() % bundle.propFrames.size
 
   Canvas(modifier = modifier.fillMaxSize()) {
     val w = size.width
@@ -544,81 +344,78 @@ fun PixelEdgeSpritesOverlay(
     if (w < 80f || h < 80f) return@Canvas
 
     val px = (minOf(w, h) * 0.0068f).coerceIn(2.6f, 4.4f)
-    val bounceY = abs(sin(framePhase * PI.toFloat())) * (px * 1.4f)
-
-    // Ping-pong horizontal stroll along the bottom edge (above system nav bar)
-    val pingPong =
-      if (patrolProgress < 0.5f) patrolProgress * 2f else (1f - patrolProgress) * 2f
-    val movingRight = patrolProgress < 0.5f
-    val marginX = 16.dp.toPx()
+    val marginX = 14.dp.toPx()
     val spriteW = 12f * px
-    val travelSpan = (w - marginX * 2f - spriteW).coerceAtLeast(10f)
-    val bottomEdgeY = h - 98.dp.toPx()
-    val topEdgeY = 44.dp.toPx()
+    val bottomEdgeY = h - 102.dp.toPx()
+    val topEdgeY = 46.dp.toPx()
 
-    val (mainA, mainB) =
-      when (themeMode) {
-        AppThemeMode.DARK -> PixelSpriteGrids.CAT_A to PixelSpriteGrids.CAT_B
-        AppThemeMode.LIGHT -> PixelSpriteGrids.BUNNY_A to PixelSpriteGrids.BUNNY_B
-        AppThemeMode.DUCK_DETECTIVE -> PixelSpriteGrids.DUCK_A to PixelSpriteGrids.DUCK_B
-        AppThemeMode.PINK_PURPLE_FLOWER -> PixelSpriteGrids.BEE_A to PixelSpriteGrids.BEE_B
-        AppThemeMode.RAINY_FROG -> PixelSpriteGrids.FROG_A to PixelSpriteGrids.FROG_B
-        AppThemeMode.COZY_TEA_TIME -> PixelSpriteGrids.BEAR_A to PixelSpriteGrids.BEAR_B
-        AppThemeMode.PIXEL_BAKERY -> PixelSpriteGrids.HAMSTER_A to PixelSpriteGrids.HAMSTER_B
-        AppThemeMode.STARLIGHT_CAMPFIRE -> PixelSpriteGrids.FOX_A to PixelSpriteGrids.FOX_B
-        AppThemeMode.SUNNY_PICNIC -> PixelSpriteGrids.CORGI_A to PixelSpriteGrids.CORGI_B
-      }
+    val pose =
+      computeActivePose(
+        motionStyle = bundle.motionStyle,
+        patrol = patrolProgress,
+        actionCycle = actionCycle,
+        width = w,
+        bottomY = bottomEdgeY,
+        topY = topEdgeY,
+        marginX = marginX,
+        spriteW = spriteW,
+        px = px,
+      )
 
-    // Companion / cozy edge scene prop on the opposite edge
-    val companionGrid =
-      when (themeMode) {
-        AppThemeMode.COZY_TEA_TIME -> if (useFrameB) PixelSpriteGrids.TEAPOT_B else PixelSpriteGrids.TEAPOT_A
-        AppThemeMode.STARLIGHT_CAMPFIRE -> if (useFrameB) PixelSpriteGrids.FIRE_B else PixelSpriteGrids.FIRE_A
-        AppThemeMode.PINK_PURPLE_FLOWER, AppThemeMode.SUNNY_PICNIC -> PixelSpriteGrids.PROP_FLOWER
-        AppThemeMode.DARK, AppThemeMode.PIXEL_BAKERY -> PixelSpriteGrids.PROP_DONUT
-        else -> PixelSpriteGrids.PROP_CUP
-      }
+    val spriteAlpha = if (themeMode.isPlainEyeEase) 0.78f else 0.92f
 
-    // Main cute pixel buddy strolling along bottom edge
-    val walkerX = marginX + travelSpan * pingPong
+    // 1. Primary active pixel buddy
     drawPixelGrid(
-      grid = if (useFrameB) mainB else mainA,
-      palette = palette,
-      topLeft = Offset(walkerX, bottomEdgeY - bounceY),
+      grid = bundle.primaryFrames[primaryFrameIdx],
+      palette = bundle.palette,
+      topLeft = Offset(pose.primaryX, pose.primaryY),
       pixelSize = px,
-      flipHorizontal = !movingRight,
-      alpha = 0.90f,
+      flipHorizontal = pose.primaryFlip,
+      alpha = spriteAlpha,
     )
 
-    // Secondary buddy / cozy scene item on top-right edge (e.g. tea time teapot, campfire, flower)
-    val propX = w - marginX - (10f * px)
+    // 2. Second active companion sprite
     drawPixelGrid(
-      grid = companionGrid,
-      palette = palette,
-      topLeft = Offset(propX, topEdgeY + (if (useFrameB) px * 0.4f else 0f)),
-      pixelSize = px * 0.92f,
-      alpha = 0.85f,
+      grid = bundle.companionFrames[companionFrameIdx],
+      palette = bundle.palette,
+      topLeft = Offset(pose.companionX, pose.companionY),
+      pixelSize = px * 0.9f,
+      flipHorizontal = pose.companionFlip,
+      alpha = spriteAlpha * 0.95f,
     )
 
-    // Playful tiny floating pixel sparkles / steam / raindrops near the edges
-    val accent = palette['S'] ?: palette['P'] ?: palette['Y'] ?: Color.White
-    val sparkleY = topEdgeY + (1f - framePhase) * 14f
-    drawRect(
-      color = accent.copy(alpha = 0.55f),
-      topLeft = Offset(propX + 3f * px, sparkleY - 6f),
-      size = Size(px, px),
+    // 3. Interactive animated prop (tossed ball/donut, steaming teapot, campfire, flower)
+    drawPixelGrid(
+      grid = bundle.propFrames[propFrameIdx],
+      palette = bundle.palette,
+      topLeft = Offset(pose.propX, pose.propY),
+      pixelSize = px * 0.88f,
+      alpha = spriteAlpha * 0.9f,
     )
-    drawRect(
-      color = accent.copy(alpha = 0.45f),
-      topLeft = Offset(walkerX + (if (movingRight) -px * 1.5f else spriteW + px * 0.5f), bottomEdgeY + 7f * px),
-      size = Size(px, px),
-    )
+
+    // 4. Lively pixel motion particles (hop dust, rising steam, bubbles, sparkles)
+    val accent = bundle.palette['S'] ?: bundle.palette['P'] ?: bundle.palette['Y'] ?: Color.White
+    val secondaryAccent = bundle.palette['Y'] ?: bundle.palette['W'] ?: accent
+    val puffTrailX = pose.primaryX + (if (!pose.primaryFlip) -px * 1.8f else spriteW + px * 0.6f)
+    for (i in 0..2) {
+      val phase = (actionCycle + i * 0.33f) % 1f
+      drawRect(
+        color = accent.copy(alpha = (1f - phase) * (if (themeMode.isPlainEyeEase) 0.42f else 0.65f)),
+        topLeft = Offset(puffTrailX - i * px * 1.4f, bottomEdgeY + 8f * px - phase * px * 5f),
+        size = Size(px, px),
+      )
+      drawRect(
+        color = secondaryAccent.copy(alpha = (1f - phase) * (if (themeMode.isPlainEyeEase) 0.38f else 0.6f)),
+        topLeft = Offset(pose.propX + (2f + i * 2.2f) * px, pose.propY - phase * px * 6f),
+        size = Size(px * 0.85f, px * 0.85f),
+      )
+    }
   }
 }
 
 /**
  * Interactive mini-preview banner for each theme showing its live colors AND its
- * animated non-AI pixel sprite scene (used in My Stash / Settings & Theme Studio).
+ * active multi-sprite non-AI pixel animation (used in My Stash / Settings & Theme Studio).
  */
 @Composable
 fun ThemePixelPreviewStage(
@@ -627,32 +424,32 @@ fun ThemePixelPreviewStage(
   modifier: Modifier = Modifier,
 ) {
   val palette = colorSchemeForTheme(themeMode)
-  val spriteColors = spritePaletteFor(themeMode)
+  val bundle = PixelSpriteCatalog.bundleFor(themeMode)
 
   val transition = rememberInfiniteTransition(label = "preview_${themeMode.name}")
-  val phase by
+  val actionCycle by
     transition.animateFloat(
       initialValue = 0f,
       targetValue = 1f,
       animationSpec = infiniteRepeatable(
-        animation = tween(durationMillis = 1200, easing = LinearEasing),
+        animation = tween(durationMillis = if (themeMode.isPlainEyeEase) 2200 else 1400, easing = LinearEasing),
         repeatMode = RepeatMode.Restart,
       ),
-      label = "preview_phase",
+      label = "preview_action",
     )
-  val stroll by
+  val patrol by
     transition.animateFloat(
       initialValue = 0f,
       targetValue = 1f,
       animationSpec = infiniteRepeatable(
-        animation = tween(durationMillis = 5200, easing = LinearEasing),
-        repeatMode = RepeatMode.Reverse,
+        animation = tween(durationMillis = if (themeMode.isPlainEyeEase) 6800 else 4600, easing = LinearEasing),
+        repeatMode = RepeatMode.Restart,
       ),
-      label = "preview_stroll",
+      label = "preview_patrol",
     )
 
   Surface(
-    modifier = modifier.fillMaxWidth().height(92.dp),
+    modifier = modifier.fillMaxWidth().height(98.dp),
     shape = RoundedCornerShape(14.dp),
     color = palette.background,
     border = BorderStroke(1.dp, palette.outline),
@@ -731,48 +528,49 @@ fun ThemePixelPreviewStage(
         }
       }
 
-      // Animated non-AI pixel sprites playing along the preview edge
+      // Active animated non-AI pixel sprite duo playing live inside the theme preview
       if (showSprites) {
-        val useB = phase >= 0.5f
-        Canvas(modifier = Modifier.fillMaxSize()) {
-          val px = 3.2f
-          val bounce = abs(sin(phase * PI.toFloat())) * 3.5f
-          val (mainA, mainB) =
-            when (themeMode) {
-              AppThemeMode.DARK -> PixelSpriteGrids.CAT_A to PixelSpriteGrids.CAT_B
-              AppThemeMode.LIGHT -> PixelSpriteGrids.BUNNY_A to PixelSpriteGrids.BUNNY_B
-              AppThemeMode.DUCK_DETECTIVE -> PixelSpriteGrids.DUCK_A to PixelSpriteGrids.DUCK_B
-              AppThemeMode.PINK_PURPLE_FLOWER -> PixelSpriteGrids.BEE_A to PixelSpriteGrids.BEE_B
-              AppThemeMode.RAINY_FROG -> PixelSpriteGrids.FROG_A to PixelSpriteGrids.FROG_B
-              AppThemeMode.COZY_TEA_TIME -> PixelSpriteGrids.BEAR_A to PixelSpriteGrids.BEAR_B
-              AppThemeMode.PIXEL_BAKERY -> PixelSpriteGrids.HAMSTER_A to PixelSpriteGrids.HAMSTER_B
-              AppThemeMode.STARLIGHT_CAMPFIRE -> PixelSpriteGrids.FOX_A to PixelSpriteGrids.FOX_B
-              AppThemeMode.SUNNY_PICNIC -> PixelSpriteGrids.CORGI_A to PixelSpriteGrids.CORGI_B
-            }
-          val prop =
-            when (themeMode) {
-              AppThemeMode.COZY_TEA_TIME -> if (useB) PixelSpriteGrids.TEAPOT_B else PixelSpriteGrids.TEAPOT_A
-              AppThemeMode.STARLIGHT_CAMPFIRE -> if (useB) PixelSpriteGrids.FIRE_B else PixelSpriteGrids.FIRE_A
-              AppThemeMode.PINK_PURPLE_FLOWER, AppThemeMode.SUNNY_PICNIC -> PixelSpriteGrids.PROP_FLOWER
-              AppThemeMode.DARK, AppThemeMode.PIXEL_BAKERY -> PixelSpriteGrids.PROP_DONUT
-              else -> PixelSpriteGrids.PROP_CUP
-            }
+        val primaryIdx = (actionCycle * bundle.primaryFrames.size).toInt().coerceIn(0, bundle.primaryFrames.lastIndex)
+        val companionIdx = (actionCycle * bundle.companionFrames.size * 2f).toInt() % bundle.companionFrames.size
+        val propIdx = (actionCycle * bundle.propFrames.size).toInt() % bundle.propFrames.size
 
-          val x1 = 12f + (size.width - 96f).coerceAtLeast(10f) * stroll
-          val y1 = size.height - (10f * px) - 4f - bounce
+        Canvas(modifier = Modifier.fillMaxSize()) {
+          val px = 3.1f
+          val pose =
+            computeActivePose(
+              motionStyle = bundle.motionStyle,
+              patrol = patrol,
+              actionCycle = actionCycle,
+              width = size.width,
+              bottomY = size.height - (10.5f * px) - 3f,
+              topY = 6f,
+              marginX = 8f,
+              spriteW = 12f * px,
+              px = px,
+            )
+
           drawPixelGrid(
-            grid = if (useB) mainB else mainA,
-            palette = spriteColors,
-            topLeft = Offset(x1, y1),
+            grid = bundle.primaryFrames[primaryIdx],
+            palette = bundle.palette,
+            topLeft = Offset(pose.primaryX, pose.primaryY.coerceIn(4f, size.height - 9f * px)),
             pixelSize = px,
+            flipHorizontal = pose.primaryFlip,
             alpha = 0.96f,
           )
           drawPixelGrid(
-            grid = prop,
-            palette = spriteColors,
-            topLeft = Offset(size.width - (10f * px) - 10f, size.height - (9f * px) - 4f),
-            pixelSize = px,
+            grid = bundle.companionFrames[companionIdx],
+            palette = bundle.palette,
+            topLeft = Offset(pose.companionX, pose.companionY.coerceIn(4f, size.height - 6f * px)),
+            pixelSize = px * 0.9f,
+            flipHorizontal = pose.companionFlip,
             alpha = 0.94f,
+          )
+          drawPixelGrid(
+            grid = bundle.propFrames[propIdx],
+            palette = bundle.palette,
+            topLeft = Offset(pose.propX, pose.propY.coerceIn(4f, size.height - 8f * px)),
+            pixelSize = px * 0.85f,
+            alpha = 0.92f,
           )
         }
       }

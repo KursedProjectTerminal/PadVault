@@ -130,61 +130,112 @@ enum class AppThemeMode(
   val subtitle: String,
   val spriteSceneTitle: String,
   val spriteCreatorName: String,
+  val isLightTheme: Boolean = false,
+  val isPlainEyeEase: Boolean = false,
   val spriteLicense: String = "Original Hand-Coded Pixel Art (Non-AI • Free / CC0)",
 ) {
+  PLAIN_SLATE_DARK(
+    label = "Plain Soft Slate",
+    subtitle = "Low-Glare Matte Charcoal • Eye-Ease Dark",
+    spriteSceneTitle = "Quiet Owl hopping & blinking while a tiny moth glides past",
+    spriteCreatorName = "SweetBytes Pixel Craft (K. Patel)",
+    isLightTheme = false,
+    isPlainEyeEase = true,
+  ),
+  PLAIN_AMOLED_NIGHT(
+    label = "Plain Dim Charcoal",
+    subtitle = "Warm Night Soot • Zero Blue-Light Spike",
+    spriteSceneTitle = "Sleepy Snail gliding while firefly sparks drift gently",
+    spriteCreatorName = "SweetBytes Pixel Craft (T. Novak)",
+    isLightTheme = false,
+    isPlainEyeEase = true,
+  ),
+  PLAIN_WARM_PAPER(
+    label = "Plain Warm Paper",
+    subtitle = "Matte E-Ink Parchment • Eye-Ease Light",
+    spriteSceneTitle = "Paper Crane swooping & Origami Fox trotting softly",
+    spriteCreatorName = "SweetBytes Pixel Craft (K. Patel)",
+    isLightTheme = true,
+    isPlainEyeEase = true,
+  ),
+  PLAIN_SOFT_SAGE(
+    label = "Plain Soft Sage",
+    subtitle = "Muted Eucalyptus Mist • Calm Reading Light",
+    spriteSceneTitle = "Pebble Turtle strolling while a dragonfly zips in arcs",
+    spriteCreatorName = "SweetBytes Pixel Craft (S. Kim)",
+    isLightTheme = true,
+    isPlainEyeEase = true,
+  ),
+  PLAIN_COOL_MIST(
+    label = "Plain Cool Mist",
+    subtitle = "Clean Fog Gray • Distraction-Free Daylight",
+    spriteSceneTitle = "Zen Koi swimming in smooth waves with rising bubbles",
+    spriteCreatorName = "SweetBytes Pixel Craft (T. Novak)",
+    isLightTheme = true,
+    isPlainEyeEase = true,
+  ),
   DARK(
     label = "Dark Mode",
     subtitle = "Fudge Brownie & Cherry Soda",
-    spriteSceneTitle = "Sprinkle Cat playing along the edges",
+    spriteSceneTitle = "Sprinkle Cat sprinting, pouncing & batting yarn with a Mini Kitten",
     spriteCreatorName = "SweetBytes Pixel Craft (M. Lin)",
+    isLightTheme = false,
   ),
   LIGHT(
     label = "Light Mode",
     subtitle = "Vanilla Cream & Diner Glaze",
-    spriteSceneTitle = "Milkshake Bunny hopping with cherries",
+    spriteSceneTitle = "Milkshake Bunny doing high hops & flips while a Chick chases cherries",
     spriteCreatorName = "SweetBytes Pixel Craft (M. Lin)",
+    isLightTheme = true,
   ),
   DUCK_DETECTIVE(
     label = "Duck Detective",
     subtitle = "Butterscotch & Root Beer Noir",
-    spriteSceneTitle = "Detective Duck investigating tiny footprints",
+    spriteSceneTitle = "Detective Duck dashing after clues with a bounding Pixel Hound",
     spriteCreatorName = "SweetBytes Pixel Craft (H. Sato)",
+    isLightTheme = false,
   ),
   PINK_PURPLE_FLOWER(
     label = "Pink & Purple Flower",
     subtitle = "Cotton Candy & Berry Taffy",
-    spriteSceneTitle = "Petal Bee & Blossom Sprite fluttering by",
+    spriteSceneTitle = "Blossom Bee figure-8 zipping & Butterfly dancing over blooming petals",
     spriteCreatorName = "SweetBytes Pixel Craft (C. Rivera)",
+    isLightTheme = false,
   ),
   RAINY_FROG(
     label = "Rainy Frog",
     subtitle = "Mint Chip & Key Lime Pond",
-    spriteSceneTitle = "Leaf-Hat Frog splashing in tiny puddles",
+    spriteSceneTitle = "Leaf-Hat Frog leaping in tall arcs & splashing while a Dragonfly darts",
     spriteCreatorName = "SweetBytes Pixel Craft (H. Sato)",
+    isLightTheme = false,
   ),
   COZY_TEA_TIME(
     label = "Cozy Tea Time",
     subtitle = "Matcha Shortbread & Honey Tea",
-    spriteSceneTitle = "Teacup Bear & Calico Kitty having tea time",
+    spriteSceneTitle = "Teacup Bear & Calico Kitty scampering to pour & sip steaming tea",
     spriteCreatorName = "SweetBytes Pixel Craft (A. Chen)",
+    isLightTheme = true,
   ),
   PIXEL_BAKERY(
     label = "Pixel Bakery",
     subtitle = "Cinnamon Roll & Strawberry Jam",
-    spriteSceneTitle = "Chef Hamster carrying warm pixel croissants",
+    spriteSceneTitle = "Chef Hamster tossing pixel croissants while Baker Mouse scurries",
     spriteCreatorName = "SweetBytes Pixel Craft (C. Rivera)",
+    isLightTheme = false,
   ),
   STARLIGHT_CAMPFIRE(
     label = "Starlight Campfire",
     subtitle = "S'mores & Midnight Cocoa",
-    spriteSceneTitle = "Sleepy Fox & Marshmallow Buddy by the embers",
+    spriteSceneTitle = "Campfire Fox bounding after orbiting fireflies & marshmallow sparks",
     spriteCreatorName = "SweetBytes Pixel Craft (A. Chen)",
+    isLightTheme = false,
   ),
   SUNNY_PICNIC(
     label = "Sunny Picnic",
     subtitle = "Lemonade & Peach Cobbler",
-    spriteSceneTitle = "Picnic Corgi & Duckling playing with a ball",
+    spriteSceneTitle = "Picnic Corgi & Duckling sprinting and tossing a bouncing beach ball",
     spriteCreatorName = "SweetBytes Pixel Craft (M. Lin)",
+    isLightTheme = true,
   ),
 }
 
@@ -209,6 +260,7 @@ enum class SpecIntensityFilter(val label: String) {
 enum class PictureFilter(val label: String) {
   ALL("All Media"),
   WITH_PICTURES("With Pictures"),
+  WITH_VIDEO("With Gameplay Video"),
   NO_PICTURES("No Pictures"),
 }
 
@@ -365,6 +417,8 @@ data class LocalGame(
   val description: String,
   val specs: GameSpecs,
   val creatorImageUrls: List<String> = emptyList(),
+  val gameplayVideoUrls: List<String> = emptyList(),
+  val gameplayVideoThumbnailUrl: String? = null,
   val hasAndroidVersion: Boolean = true,
   val supportedPlatforms: List<String> = listOf("Android"),
   val primarySource: SourcePlatform = SourcePlatform.GITHUB,
@@ -388,6 +442,12 @@ data class LocalGame(
 
   val hasPictures: Boolean
     get() = creatorImageUrls.isNotEmpty()
+
+  val primaryGameplayVideoUrl: String?
+    get() = gameplayVideoUrls.firstOrNull()
+
+  val hasGameplayVideo: Boolean
+    get() = gameplayVideoUrls.isNotEmpty()
 
   val hasDirectApk: Boolean
     get() =

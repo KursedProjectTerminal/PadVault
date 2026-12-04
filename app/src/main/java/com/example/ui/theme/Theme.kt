@@ -284,8 +284,163 @@ private val SunnyPicnicPalette =
     onError = PicnicSurface,
   )
 
+private val PlainSlatePalette =
+  darkColorScheme(
+    primary = PlainSlatePrimary,
+    onPrimary = PlainSlateBg,
+    primaryContainer = PlainSlatePrimaryContainer,
+    onPrimaryContainer = PlainSlatePrimary,
+    secondary = PlainSlateSecondary,
+    onSecondary = PlainSlateBg,
+    secondaryContainer = PlainSlateSecondaryContainer,
+    onSecondaryContainer = PlainSlateSecondary,
+    tertiary = PlainSlateTertiary,
+    onTertiary = PlainSlateBg,
+    tertiaryContainer = PlainSlateTertiaryContainer,
+    onTertiaryContainer = PlainSlateTextPrimary,
+    background = PlainSlateBg,
+    onBackground = PlainSlateTextPrimary,
+    surface = PlainSlateSurface,
+    onSurface = PlainSlateTextPrimary,
+    surfaceVariant = PlainSlateSurfaceVariant,
+    onSurfaceVariant = PlainSlateTextSecondary,
+    surfaceContainerLowest = PlainSlateBg,
+    surfaceContainerLow = PlainSlateSurface,
+    surfaceContainer = PlainSlateSurfaceVariant,
+    surfaceContainerHigh = PlainSlateSurfaceHigh,
+    outline = PlainSlateOutline,
+    outlineVariant = PlainSlateOutline,
+    error = StatusFail,
+    onError = PlainSlateTextPrimary,
+  )
+
+private val PlainNightPalette =
+  darkColorScheme(
+    primary = PlainNightPrimary,
+    onPrimary = PlainNightBg,
+    primaryContainer = PlainNightPrimaryContainer,
+    onPrimaryContainer = PlainNightPrimary,
+    secondary = PlainNightSecondary,
+    onSecondary = PlainNightBg,
+    secondaryContainer = PlainNightSecondaryContainer,
+    onSecondaryContainer = PlainNightSecondary,
+    tertiary = PlainNightTertiary,
+    onTertiary = PlainNightBg,
+    tertiaryContainer = PlainNightTertiaryContainer,
+    onTertiaryContainer = PlainNightTextPrimary,
+    background = PlainNightBg,
+    onBackground = PlainNightTextPrimary,
+    surface = PlainNightSurface,
+    onSurface = PlainNightTextPrimary,
+    surfaceVariant = PlainNightSurfaceVariant,
+    onSurfaceVariant = PlainNightTextSecondary,
+    surfaceContainerLowest = PlainNightBg,
+    surfaceContainerLow = PlainNightSurface,
+    surfaceContainer = PlainNightSurfaceVariant,
+    surfaceContainerHigh = PlainNightSurfaceHigh,
+    outline = PlainNightOutline,
+    outlineVariant = PlainNightOutline,
+    error = StatusFail,
+    onError = PlainNightTextPrimary,
+  )
+
+private val PlainPaperPalette =
+  lightColorScheme(
+    primary = PlainPaperPrimary,
+    onPrimary = PlainPaperSurface,
+    primaryContainer = PlainPaperPrimaryContainer,
+    onPrimaryContainer = PlainPaperPrimary,
+    secondary = PlainPaperSecondary,
+    onSecondary = PlainPaperSurface,
+    secondaryContainer = PlainPaperSecondaryContainer,
+    onSecondaryContainer = PlainPaperSecondary,
+    tertiary = PlainPaperTertiary,
+    onTertiary = PlainPaperSurface,
+    tertiaryContainer = PlainPaperTertiaryContainer,
+    onTertiaryContainer = PlainPaperTertiary,
+    background = PlainPaperBg,
+    onBackground = PlainPaperTextPrimary,
+    surface = PlainPaperSurface,
+    onSurface = PlainPaperTextPrimary,
+    surfaceVariant = PlainPaperSurfaceVariant,
+    onSurfaceVariant = PlainPaperTextSecondary,
+    surfaceContainerLowest = PlainPaperSurface,
+    surfaceContainerLow = PlainPaperBg,
+    surfaceContainer = PlainPaperSurfaceVariant,
+    surfaceContainerHigh = PlainPaperSurfaceHigh,
+    outline = PlainPaperOutline,
+    outlineVariant = PlainPaperOutline,
+    error = StatusFail,
+    onError = PlainPaperSurface,
+  )
+
+private val PlainSagePalette =
+  lightColorScheme(
+    primary = PlainSagePrimary,
+    onPrimary = PlainSageSurface,
+    primaryContainer = PlainSagePrimaryContainer,
+    onPrimaryContainer = PlainSagePrimary,
+    secondary = PlainSageSecondary,
+    onSecondary = PlainSageSurface,
+    secondaryContainer = PlainSageSecondaryContainer,
+    onSecondaryContainer = PlainSageSecondary,
+    tertiary = PlainSageTertiary,
+    onTertiary = PlainSageSurface,
+    tertiaryContainer = PlainSageTertiaryContainer,
+    onTertiaryContainer = PlainSageTertiary,
+    background = PlainSageBg,
+    onBackground = PlainSageTextPrimary,
+    surface = PlainSageSurface,
+    onSurface = PlainSageTextPrimary,
+    surfaceVariant = PlainSageSurfaceVariant,
+    onSurfaceVariant = PlainSageTextSecondary,
+    surfaceContainerLowest = PlainSageSurface,
+    surfaceContainerLow = PlainSageBg,
+    surfaceContainer = PlainSageSurfaceVariant,
+    surfaceContainerHigh = PlainSageSurfaceHigh,
+    outline = PlainSageOutline,
+    outlineVariant = PlainSageOutline,
+    error = StatusFail,
+    onError = PlainSageSurface,
+  )
+
+private val PlainMistPalette =
+  lightColorScheme(
+    primary = PlainMistPrimary,
+    onPrimary = PlainMistSurface,
+    primaryContainer = PlainMistPrimaryContainer,
+    onPrimaryContainer = PlainMistPrimary,
+    secondary = PlainMistSecondary,
+    onSecondary = PlainMistSurface,
+    secondaryContainer = PlainMistSecondaryContainer,
+    onSecondaryContainer = PlainMistSecondary,
+    tertiary = PlainMistTertiary,
+    onTertiary = PlainMistSurface,
+    tertiaryContainer = PlainMistTertiaryContainer,
+    onTertiaryContainer = PlainMistTertiary,
+    background = PlainMistBg,
+    onBackground = PlainMistTextPrimary,
+    surface = PlainMistSurface,
+    onSurface = PlainMistTextPrimary,
+    surfaceVariant = PlainMistSurfaceVariant,
+    onSurfaceVariant = PlainMistTextSecondary,
+    surfaceContainerLowest = PlainMistSurface,
+    surfaceContainerLow = PlainMistBg,
+    surfaceContainer = PlainMistSurfaceVariant,
+    surfaceContainerHigh = PlainMistSurfaceHigh,
+    outline = PlainMistOutline,
+    outlineVariant = PlainMistOutline,
+    error = StatusFail,
+    onError = PlainMistSurface,
+  )
+
 fun colorSchemeForTheme(mode: AppThemeMode): ColorScheme =
   when (mode) {
+    AppThemeMode.PLAIN_SLATE_DARK -> PlainSlatePalette
+    AppThemeMode.PLAIN_AMOLED_NIGHT -> PlainNightPalette
+    AppThemeMode.PLAIN_WARM_PAPER -> PlainPaperPalette
+    AppThemeMode.PLAIN_SOFT_SAGE -> PlainSagePalette
+    AppThemeMode.PLAIN_COOL_MIST -> PlainMistPalette
     AppThemeMode.DARK -> DarkPalette
     AppThemeMode.LIGHT -> LightPalette
     AppThemeMode.DUCK_DETECTIVE -> DuckDetectivePalette

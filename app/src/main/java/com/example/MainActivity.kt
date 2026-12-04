@@ -105,10 +105,7 @@ class MainActivity : ComponentActivity() {
 
       SideEffect {
         val cs = colorSchemeForTheme(themeMode)
-        val isLight =
-          themeMode == AppThemeMode.LIGHT ||
-            themeMode == AppThemeMode.COZY_TEA_TIME ||
-            themeMode == AppThemeMode.SUNNY_PICNIC
+        val isLight = themeMode.isLightTheme
         enableEdgeToEdge(
           statusBarStyle =
             if (isLight) SystemBarStyle.light(cs.background.toArgb(), cs.background.toArgb())
@@ -477,6 +474,7 @@ fun SweetBytesRoot(
               onToggleReviewPlayback = onToggleReviewPlayback,
               onDeleteUserReview = onDeleteUserReview,
               isCustomGame = selectedGame.id in uiState.customGameIds,
+              isLoadingGameplayVideo = uiState.isLoadingGameplayVideo,
               onDeleteCustomGame = { onDeleteCustomGame(selectedGame.id) },
               onFilterByGenre = onFilterByGenre,
               onFilterByStyle = onFilterByStyle,

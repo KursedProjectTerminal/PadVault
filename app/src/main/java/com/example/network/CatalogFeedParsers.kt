@@ -65,7 +65,7 @@ object CatalogFeedParsers {
       val price = Regex("""\$\d+(?:\.\d{1,2})?""").find(title + " " + plainDesc)?.value
 
       ItchFeedStub(
-        title = title.replace(Regex("""\s*\[\$\d+(?:\.\d{1,2})?]\s*$"""), "").trim(),
+        title = title.replace(Regex("""\s*\[\$\d+(?:\.\d{1,2})?\]\s*$"""), "").trim(),
         link = link,
         description = plainDesc,
         creatorName = creator,
@@ -159,6 +159,8 @@ object CatalogFeedParsers {
     val dim = DiscoveryInference.inferDimension(fullText)
     val (minRam, recRam, estStorage) = DiscoveryInference.estimateRamAndStorage(fullText, dim, 180)
     val platforms = DiscoveryInference.extractSupportedPlatforms(fullText, includeAndroidDefault = true)
+    val gameplayVideos = DiscoveryInference.extractGameplayVideoUrls(html, stub.link)
+    val videoThumb = DiscoveryInference.inferVideoThumbnailUrl(gameplayVideos, allImages.firstOrNull())
     return LocalGame(
       id = "itch_${stub.link.hashCode()}",
       title = stub.title,
@@ -214,6 +216,8 @@ object CatalogFeedParsers {
       regionNote = "Global • Creator Direct",
       creatorUrl = patreonUrl ?: stub.link,
       playStoreUrl = playUrl,
+      gameplayVideoUrls = gameplayVideos,
+      gameplayVideoThumbnailUrl = videoThumb,
       aggregatedReviews = comments,
     )
   }
@@ -622,6 +626,8 @@ object CatalogFeedParsers {
     val isPixel = DiscoveryInference.inferPixelArt(fullText)
     val isOnlineOnly = lowerBody.contains("requires internet") || DiscoveryInference.inferIsOnlineOnly(fullText)
     val (minRam, recRam, estStorage) = DiscoveryInference.estimateRamAndStorage(fullText, dim, 320)
+    val gameplayVideos = DiscoveryInference.extractGameplayVideoUrls(html, "https://play.google.com")
+    val videoThumb = DiscoveryInference.inferVideoThumbnailUrl(gameplayVideos, creatorImages.firstOrNull())
     return LocalGame(
       id = "play_$pkg",
       title = rawTitle,
@@ -683,6 +689,8 @@ object CatalogFeedParsers {
       regionNote = "Global • Google Play",
       creatorUrl = "https://play.google.com/store/apps/details?id=$pkg",
       playStoreUrl = "https://play.google.com/store/apps/details?id=$pkg",
+      gameplayVideoUrls = gameplayVideos,
+      gameplayVideoThumbnailUrl = videoThumb,
       aggregatedReviews = reviews,
     )
   }
@@ -804,6 +812,23 @@ object CatalogFeedParsers {
     val devList = data.strList("developers")
     val developer = devList.firstOrNull()?.takeIf { it.isNotBlank() } ?: gfnStub.publisher
 
+    val movieItems = data.objList("movies")
+    val steamVideos =
+      movieItems.take(4).mapNotNull { movie ->
+        val mp4 = movie.obj("mp4")
+        val webm = movie.obj("webm")
+        val candidate =
+          mp4?.str("480")?.takeIf { it.startsWith("http") }
+            ?: mp4?.str("max")?.takeIf { it.startsWith("http") }
+            ?: webm?.str("480")?.takeIf { it.startsWith("http") }
+            ?: webm?.str("max")?.takeIf { it.startsWith("http") }
+        candidate?.replace("http://", "https://")
+      }.distinct()
+    val steamVideoThumb =
+      movieItems.firstOrNull()?.str("thumbnail")?.takeIf { it.startsWith("http") }
+        ?.replace("http://", "https://")
+        ?: allImages.firstOrNull()
+
     val genreText = "${gfnStub.genres.joinToString(" ")} $shortDesc"
     return LocalGame(
       id = "gfn_${gfnStub.id}",
@@ -859,6 +884,8 @@ object CatalogFeedParsers {
       isRegionLocked = false,
       regionNote = "Global • Cloud Streaming",
       creatorUrl = gfnStub.steamUrl ?: "https://www.nvidia.com/en-us/geforce-now/",
+      gameplayVideoUrls = steamVideos,
+      gameplayVideoThumbnailUrl = steamVideoThumb,
     )
   }
 
@@ -1188,20 +1215,25 @@ object CatalogFeedParsers {
     val doc = Jsoup.parse(html)
     val out = mutableListOf<LocalGame>()
     val seen = mutableSetOf<String>()
+    val androidPkgRegex = Regex("""^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$""")
     doc.select("div.app_list_entry, tr.app_row, div.card, li.app-item, a[href*='/apk/']").forEach { el ->
       if (out.size >= limit) return@forEach
       val link =
         if (el.tagName() == "a") el
         else el.selectFirst("a[href*='/apk/'], a[href*='?id=']") ?: return@forEach
       val href = link.attr("href")
+      if (href.contains("github.com", ignoreCase = true) || href.endsWith(".java", ignoreCase = true)) {
+        return@forEach
+      }
       val pkg =
         Regex("""(?:id=|/apk/)([a-zA-Z0-9_.]+)""").find(href)?.groupValues?.getOrNull(1)
           ?: return@forEach
-      if (!pkg.contains('.') || !seen.add(pkg)) return@forEach
+      if (!androidPkgRegex.matches(pkg) || !seen.add(pkg)) return@forEach
 
       val row = if (el.tagName() == "a") el.parent() ?: el else el
       val title =
         row.selectFirst("h3, h4, .appname, strong, b")?.text()?.trim()
+          ?.takeIf { it.isNotBlank() }
           ?: link.text().trim()
       if (title.isBlank()) return@forEach
       val desc = row.selectFirst("p, .summary, .desc")?.text()?.trim().orEmpty()

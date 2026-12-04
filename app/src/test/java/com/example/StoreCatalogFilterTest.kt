@@ -35,11 +35,15 @@ import com.example.model.StorageSizeFilter
 import com.example.network.CatalogFeedParsers
 import com.example.network.DiscoveryInference
 import com.example.network.ExtraHubParsers
+import com.example.network.GeForceNowStub
+import com.example.network.ItchFeedStub
 import com.example.network.MobileHubParsers
+import com.example.network.MultiSourceDiscoveryClient
 import com.example.ui.PRICE_RANGE_MAX_DOLLARS
 import com.example.ui.PadVaultUiState
 import com.example.ui.PadVaultViewModel
 import com.example.ui.StoreFilterState
+import com.example.ui.components.PixelSpriteCatalog
 import com.example.ui.theme.colorSchemeForTheme
 import com.example.util.AndroidSystemLinks
 import org.junit.Assert.assertEquals
@@ -1142,13 +1146,22 @@ class StoreCatalogFilterTest {
   }
 
   @Test
-  fun allNineThemesHaveNonAiHandCodedPixelSpriteCreditsAndValidColorSchemes() {
-    assertEquals(9, AppThemeMode.entries.size)
+  fun allFourteenThemesHavePlainEyeEaseOptionsActiveSpritesCreatorCreditsAndValidColorSchemes() {
+    assertEquals(14, AppThemeMode.entries.size)
+    val plainThemes = AppThemeMode.entries.filter { it.isPlainEyeEase }
+    assertTrue("Expected at least 5 plain eye-ease themes, got ${plainThemes.size}", plainThemes.size >= 5)
+    assertTrue(plainThemes.any { !it.isLightTheme }) // Dark eye-ease themes
+    assertTrue(plainThemes.any { it.isLightTheme })  // Muted daylight eye-ease themes
+
     AppThemeMode.entries.forEach { mode ->
       assertTrue("Missing sprite scene title for $mode", mode.spriteSceneTitle.isNotBlank())
       assertTrue("Missing sprite creator name for $mode", mode.spriteCreatorName.isNotBlank())
       assertTrue("Sprite license must certify Non-AI for $mode", mode.spriteLicense.contains("Non-AI"))
       assertNotNull(colorSchemeForTheme(mode))
+      val bundle = PixelSpriteCatalog.bundleFor(mode)
+      assertTrue("Expected 4-frame primary sprite for $mode", bundle.primaryFrames.size >= 4)
+      assertTrue("Expected animated companion sprite for $mode", bundle.companionFrames.size >= 2)
+      assertTrue("Expected animated prop for $mode", bundle.propFrames.size >= 2)
     }
   }
 
@@ -1582,5 +1595,251 @@ class StoreCatalogFilterTest {
     assertTrue(apkGame.hasDirectApk)
     val sorted = PadVaultViewModel.applyFiltersAndSort(listOf(noApkGame, apkGame), StoreFilterState())
     assertEquals("with_apk", sorted.first().id)
+  }
+
+  @Test
+  fun gameplayVideoExtractionAndFilter_supportsPlayTrailerItchSteamTapTapAndWithVideoFilter() {
+    // 1. Google Play yt:movie data-trailer-url extraction
+    val playHtml =
+      """
+      <html>
+        <head><meta property="og:image" content="https://play-lh.googleusercontent.com/cover.png" /></head>
+        <body>
+          <h1 itemprop="name">Lantern Spire</h1>
+          <a href="/store/apps/dev?id=123">Cozy Forge</a>
+          <meta name="description" content="Offline roguelike Android adventure." />
+          <button data-trailer-url="https://play.google.com/video/lava/web/player/yt:movie:dQw4w9WgXcQ?autoplay=1&embed=play">Play trailer</button>
+        </body>
+      </html>
+      """.trimIndent()
+    val playGame = CatalogFeedParsers.parsePlayStoreDetailsHtml("com.cozy.lanternspire", playHtml)
+    assertNotNull(playGame)
+    assertTrue(playGame!!.hasGameplayVideo)
+    assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", playGame.primaryGameplayVideoUrl)
+    assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", playGame.gameplayVideoThumbnailUrl)
+
+    // 2. Itch.io YouTube iframe + direct MP4 extraction
+    val itchHtml =
+      """
+      <html>
+        <body>
+          <div class="formatted_description">Offline Android pixel platformer!</div>
+          <iframe src="https://www.youtube.com/embed/abcDEF12345"></iframe>
+          <video><source src="https://cdn.example.org/gameplay/demo.mp4" type="video/mp4" /></video>
+        </body>
+      </html>
+      """.trimIndent()
+    val itchGame =
+      CatalogFeedParsers.parseItchGamePage(
+        html = itchHtml,
+        stub = ItchFeedStub("Mocha Hop", "https://dev.itch.io/mocha-hop", "Android platformer", "MochaDev", null, null),
+      )
+    assertEquals(2, itchGame.gameplayVideoUrls.size)
+    assertTrue(itchGame.gameplayVideoUrls.contains("https://www.youtube.com/watch?v=abcDEF12345"))
+    assertTrue(itchGame.gameplayVideoUrls.contains("https://cdn.example.org/gameplay/demo.mp4"))
+
+    // 3. Steam / GeForce NOW movies JSON extraction
+    val steamJson =
+      """
+      {
+        "12345": {
+          "success": true,
+          "data": {
+            "name": "Cloud Knight",
+            "is_free": false,
+            "short_description": "Action RPG on cloud.",
+            "developers": ["Sky Dev"],
+            "header_image": "https://cdn.akamai.steamstatic.com/header.jpg",
+            "movies": [
+              {
+                "thumbnail": "http://cdn.akamai.steamstatic.com/movie_thumb.jpg",
+                "mp4": { "480": "http://cdn.akamai.steamstatic.com/trailer480.mp4" }
+              }
+            ]
+          }
+        }
+      }
+      """.trimIndent()
+    val gfnGame =
+      CatalogFeedParsers.parseSteamAppDetailsForCloudGame(
+        appId = "12345",
+        json = steamJson,
+        gfnStub = GeForceNowStub("g1", "Cloud Knight", "Sky Dev", listOf("Action"), "Steam", "https://store.steampowered.com/app/12345", true),
+      )
+    assertNotNull(gfnGame)
+    assertTrue(gfnGame!!.hasGameplayVideo)
+    assertEquals("https://cdn.akamai.steamstatic.com/trailer480.mp4", gfnGame.primaryGameplayVideoUrl)
+    assertEquals("https://cdn.akamai.steamstatic.com/movie_thumb.jpg", gfnGame.gameplayVideoThumbnailUrl)
+
+    // 4. TapTap API JSON video extraction
+    val tapTapVideoJson =
+      """
+      {
+        "data": {
+          "list": [
+            {
+              "app": {
+                "id": 77112,
+                "title": "Biscuit Kart",
+                "developers": [{"name": "Oven Works"}],
+                "description": {"text": "Offline Android arcade racing game."},
+                "video": {
+                  "play_url": "https://video.tapimg.com/biscuit-kart-gameplay.mp4",
+                  "cover": {"url": "https://img.tapimg.com/biscuit-cover.jpg"}
+                }
+              }
+            }
+          ]
+        }
+      }
+      """.trimIndent()
+    val tapTapGames = MobileHubParsers.parseTapTapApiJson(tapTapVideoJson)
+    assertEquals(1, tapTapGames.size)
+    assertTrue(tapTapGames.first().hasGameplayVideo)
+    assertEquals("https://video.tapimg.com/biscuit-kart-gameplay.mp4", tapTapGames.first().primaryGameplayVideoUrl)
+
+    // 5. PictureFilter.WITH_VIDEO filter + Moshi serialization round-trip
+    val noVideoGame = testFixtures.first { it.id == "t1" }.copy(id = "no_vid", gameplayVideoUrls = emptyList())
+    val withVideoGame =
+      testFixtures.first { it.id == "t1" }.copy(
+        id = "has_vid",
+        gameplayVideoUrls = listOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        gameplayVideoThumbnailUrl = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+      )
+    val videoOnly =
+      PadVaultViewModel.applyFiltersAndSort(
+        source = listOf(noVideoGame, withVideoGame),
+        filters = StoreFilterState(pictureFilter = PictureFilter.WITH_VIDEO),
+      )
+    assertEquals(listOf("has_vid"), videoOnly.map { it.id })
+
+    val roundTripped = GameSerialization.fromJson(GameSerialization.toJson(withVideoGame))
+    assertNotNull(roundTripped)
+    assertEquals(withVideoGame.gameplayVideoUrls, roundTripped?.gameplayVideoUrls)
+    assertEquals(withVideoGame.gameplayVideoThumbnailUrl, roundTripped?.gameplayVideoThumbnailUrl)
+  }
+
+  @Test
+  fun liveDiscoveryGuards_capGitHubBooleanOperatorsAndCleanLiveHubFeeds() {
+    // GitHub Search API rejects queries with more than 5 AND/OR/NOT operators
+    val booleanOpRegex = Regex("""\b(?:AND|OR|NOT)\b""")
+    listOf("", "roguelike", "pixel art").forEach { search ->
+      listOf(1, 2, 3).forEach { page ->
+        val queries = MultiSourceDiscoveryClient.buildGitHubQueries(search, page)
+        assertTrue(queries.isNotEmpty())
+        queries.forEach { q ->
+          val opCount = booleanOpRegex.findAll(q).count()
+          assertTrue("GitHub query exceeded 5 boolean operators ($opCount): $q", opCount <= 5)
+        }
+      }
+    }
+
+    // Engine credit allowed, standalone engine rejected
+    assertTrue(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Lantern Quest",
+        bodyText = "Offline roguelike RPG Android game built with Godot game engine",
+        requirePositiveGameSignal = true,
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Open 2D Game Engine",
+        bodyText = "A lightweight 2D game engine for Android developers",
+        requirePositiveGameSignal = true,
+      )
+    )
+
+    // APKCombo excludes its own self-promo package
+    val apkComboSelfPromoHtml =
+      """
+      <a class="l_item" href="/apkcombo-installer/com.apkcombo.app/" title="APKCombo Installer"><span class="name">APKCombo</span></a>
+      <a class="l_item" href="/star-dash/com.indie.stardash/" title="Star Dash"><span class="name">Star Dash</span></a>
+      """.trimIndent()
+    val comboGames = ExtraHubParsers.parseApkComboHtml(apkComboSelfPromoHtml)
+    assertEquals(1, comboGames.size)
+    assertEquals("Star Dash", comboGames.first().title)
+
+    // Pocket Gamer RSS drops iOS-only headlines lacking Android
+    val pgRssXml =
+      """
+      <rss><channel>
+        <item>
+          <title>Apple Arcade exclusive puzzle drops on iPhone only</title>
+          <link>https://www.pocketgamer.com/apple-only/1/</link>
+          <description>Only for iOS and iPad subscribers.</description>
+        </item>
+        <item>
+          <title>Pixel Cavern launches on Android today</title>
+          <link>https://www.pocketgamer.com/pixel-cavern/2/</link>
+          <description>Offline roguelike action on Android devices.</description>
+        </item>
+      </channel></rss>
+      """.trimIndent()
+    val pgGames = ExtraHubParsers.parsePocketGamerRssXml(pgRssXml)
+    assertEquals(1, pgGames.size)
+    assertTrue(pgGames.first().title.contains("Pixel Cavern"))
+  }
+
+  @Test
+  fun androidIcuRegexSafety_noUnboundedLookbehindsAndEncodedVideoExtraction() {
+    // Android's ICU4C regex engine throws PatternSyntaxException (U_REGEX_LOOK_BEHIND_LIMIT)
+    // if '*' or '+' appears inside a lookbehind (?<=...) or (?<!...). Verify all DiscoveryInference
+    // static Regex patterns are strictly ICU4C-safe so DiscoveryInference.<clinit> never fails on Android.
+    val lookbehindWithUnboundedQuantifier = Regex("""\(\?<[=!][^)]*[*+]""")
+    DiscoveryInference::class.java.declaredFields.forEach { field ->
+      field.isAccessible = true
+      val value = field.get(DiscoveryInference)
+      val patterns =
+        when (value) {
+          is Regex -> listOf(value.pattern)
+          is List<*> -> value.filterIsInstance<Regex>().map { it.pattern }
+          else -> emptyList()
+        }
+      patterns.forEach { pattern ->
+        assertFalse(
+          "Regex '${field.name}' contains an unbounded lookbehind that crashes Android ICU4C: $pattern",
+          lookbehindWithUnboundedQuantifier.containsMatchIn(pattern),
+        )
+      }
+    }
+
+    // Benign negation phrases pass, actual mods/emulators are rejected
+    assertTrue(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Pocket Cavern",
+        bodyText = "Pure native indie roguelike, not an android emulator and playable without mods.",
+      )
+    )
+    assertTrue(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Classic Pixel Runner",
+        bodyText = "Pure offline game with no mod required.",
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Fast GBA Emulator",
+        bodyText = "Play retro ROMs with this gba emulator.",
+      )
+    )
+    assertFalse(
+      DiscoveryInference.isPureAndroidGameNotMod(
+        title = "Block Craft Mod APK",
+        bodyText = "Unlimited coins mod menu for Android.",
+      )
+    )
+
+    // Encoded Play Store yt%3Amovie%3A and i.ytimg.com trailer thumbnail IDs extract cleanly
+    val encodedPlayHtml =
+      """
+      <script>
+        ["https://play.google.com/video/lava/web/player/yt%3Amovie%3AXyZ12345678?autoplay=1",
+         "https://i.ytimg.com/vi/AbC98765432/hqdefault.jpg"]
+      </script>
+      """.trimIndent()
+    val extractedVideos = DiscoveryInference.extractGameplayVideoUrls(encodedPlayHtml, "https://play.google.com")
+    assertTrue(extractedVideos.contains("https://www.youtube.com/watch?v=XyZ12345678"))
+    assertTrue(extractedVideos.contains("https://www.youtube.com/watch?v=AbC98765432"))
   }
 }

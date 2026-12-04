@@ -110,8 +110,10 @@ import com.example.model.GameStyle
 import com.example.model.LocalGame
 import com.example.model.ReviewSource
 import com.example.model.SourcePlatform
+import com.example.network.DiscoveryInference
 import com.example.ui.components.DirectApkBadge
 import com.example.ui.components.GameCoverArt
+import com.example.ui.components.GameplayVideoSection
 import com.example.ui.components.GenrePill
 import com.example.ui.components.OfflineTag
 import com.example.ui.components.OrientationPill
@@ -157,6 +159,7 @@ fun GameDetailScreen(
   onToggleReviewPlayback: (String, String) -> Unit,
   onDeleteUserReview: (String, String?) -> Unit,
   isCustomGame: Boolean = false,
+  isLoadingGameplayVideo: Boolean = false,
   onDeleteCustomGame: () -> Unit = {},
   onFilterByGenre: (GameGenre) -> Unit = {},
   onFilterByStyle: (GameStyle) -> Unit = {},
@@ -366,6 +369,22 @@ fun GameDetailScreen(
           }
         }
       }
+    }
+
+    // Gameplay & Trailer Videos (In-App Player + Official Clips + YouTube Gameplay Fallback)
+    item(key = "gameplay_videos") {
+      GameplayVideoSection(
+        game = game,
+        isLoadingVideos = isLoadingGameplayVideo,
+        onOpenExternalVideo = { videoUrl -> AndroidSystemLinks.openVideoUrl(context, videoUrl) },
+        onSearchGameplayVideos = {
+          AndroidSystemLinks.openVideoUrl(
+            context,
+            DiscoveryInference.buildGameplayVideoSearchUrl(game.title, game.developer),
+          )
+        },
+        modifier = Modifier.padding(horizontal = 16.dp),
+      )
     }
 
     // Price + Tags + Creator Payment + Region + Vault Action Bar

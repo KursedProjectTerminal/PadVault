@@ -69,6 +69,12 @@ private enum class VaultSubTab(val label: String) {
   THEMES_SETTINGS("Themes & Settings"),
 }
 
+private enum class ThemeGalleryFilter(val label: String) {
+  ALL("All"),
+  PLAIN_EYE_EASE("Eye-Ease Plain"),
+  PLAYFUL("Playful"),
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VaultScreen(
@@ -100,6 +106,16 @@ fun VaultScreen(
   val context = LocalContext.current
   var vaultOfflineOnly by remember { mutableStateOf(false) }
   var selectedSubTab by remember { mutableStateOf(VaultSubTab.STASH) }
+  var themeGalleryFilter by remember { mutableStateOf(ThemeGalleryFilter.ALL) }
+
+  val filteredThemes =
+    remember(themeGalleryFilter) {
+      when (themeGalleryFilter) {
+        ThemeGalleryFilter.ALL -> AppThemeMode.entries
+        ThemeGalleryFilter.PLAIN_EYE_EASE -> AppThemeMode.entries.filter { it.isPlainEyeEase }
+        ThemeGalleryFilter.PLAYFUL -> AppThemeMode.entries.filter { !it.isPlainEyeEase }
+      }
+    }
 
   val inVaultGames =
     remember(allGames, userStates, vaultOfflineOnly) {
@@ -434,21 +450,42 @@ fun VaultScreen(
 
       // 3. Theme Gallery with Live Animated Non-AI Pixel Sprite Previews & Creator Credits
       item(key = "settings_themes_gallery_header") {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val plainCount = remember { AppThemeMode.entries.count { it.isPlainEyeEase } }
+        val playfulCount = remember { AppThemeMode.entries.count { !it.isPlainEyeEase } }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "Themes & Free Pixel Sprite Previews (${AppThemeMode.entries.size})",
+            text = "Themes & Active Pixel Sprites (${AppThemeMode.entries.size})",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
           )
           Text(
-            text = "Tap any theme to apply it immediately. Every pixel sprite is hand-coded (non-AI, Free / CC0) with creator credit shown beside each theme.",
+            text = "Choose low-glare Plain Eye-Ease themes for reading comfort or playful palettes. Every animated pixel sprite duo is hand-coded (Non-AI, Free / CC0) with its creator credited beside each theme.",
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant,
           )
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            ThemeGalleryFilter.entries.forEach { filter ->
+              val count =
+                when (filter) {
+                  ThemeGalleryFilter.ALL -> AppThemeMode.entries.size
+                  ThemeGalleryFilter.PLAIN_EYE_EASE -> plainCount
+                  ThemeGalleryFilter.PLAYFUL -> playfulCount
+                }
+              FilterChip(
+                selected = themeGalleryFilter == filter,
+                onClick = { themeGalleryFilter = filter },
+                modifier = Modifier.testTag("settings_theme_filter_${filter.name.lowercase()}"),
+                label = { Text("${filter.label} ($count)", style = MaterialTheme.typography.labelMedium) },
+              )
+            }
+          }
         }
       }
 
-      items(AppThemeMode.entries, key = { "theme_preview_${it.name}" }) { mode ->
+      items(filteredThemes, key = { "theme_preview_${it.name}" }) { mode ->
         val selected = personalization.themeMode == mode
         Surface(
           shape = RoundedCornerShape(18.dp),
@@ -475,12 +512,31 @@ fun VaultScreen(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = mode.label,
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = cs.onSurface,
-                )
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(
+                    text = mode.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                  )
+                  if (mode.isPlainEyeEase) {
+                    Surface(
+                      shape = RoundedCornerShape(7.dp),
+                      color = cs.secondaryContainer,
+                      border = BorderStroke(1.dp, cs.secondary.copy(alpha = 0.45f)),
+                    ) {
+                      Text(
+                        text = "Eye-Ease Plain",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                      )
+                    }
+                  }
+                }
                 Text(
                   text = "${mode.subtitle} • ${mode.spriteSceneTitle}",
                   style = MaterialTheme.typography.bodySmall,

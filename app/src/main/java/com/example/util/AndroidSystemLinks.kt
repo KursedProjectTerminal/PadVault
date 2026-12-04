@@ -63,6 +63,34 @@ object AndroidSystemLinks {
     openStorefrontUrl(context, url, SourcePlatform.GOOGLE_PLAY)
   }
 
+  fun openVideoUrl(context: Context, url: String) {
+    val cleanUrl = url.trim()
+    val uri = runCatching { Uri.parse(cleanUrl) }.getOrNull() ?: return
+    val isYouTube =
+      cleanUrl.contains("youtube.com", ignoreCase = true) ||
+        cleanUrl.contains("youtu.be", ignoreCase = true)
+    if (isYouTube) {
+      val openedYt =
+        runCatching {
+          context.startActivity(
+            Intent(Intent.ACTION_VIEW, uri).apply {
+              setPackage("com.google.android.youtube")
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+          )
+          true
+        }.getOrDefault(false)
+      if (openedYt) return
+    }
+    runCatching {
+      context.startActivity(
+        Intent(Intent.ACTION_VIEW, uri).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+      )
+    }
+  }
+
   fun openBluetoothSettings(context: Context) {
     val openedBt =
       runCatching {

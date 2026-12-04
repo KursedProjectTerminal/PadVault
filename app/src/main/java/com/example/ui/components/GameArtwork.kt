@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -109,6 +110,41 @@ fun DirectApkBadge(
         text = label,
         style = MaterialTheme.typography.labelSmall,
         color = cs.primary,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+fun GameplayVideoBadge(
+  clipCount: Int = 1,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    modifier = modifier,
+    shape = RoundedCornerShape(8.dp),
+    color = cs.tertiaryContainer.copy(alpha = 0.96f),
+    border = BorderStroke(1.dp, cs.tertiary.copy(alpha = 0.6f)),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.PlayCircle,
+        contentDescription = null,
+        tint = cs.tertiary,
+        modifier = Modifier.size(13.dp),
+      )
+      Text(
+        text = if (clipCount > 1) "$clipCount Videos" else "Gameplay Video",
+        style = MaterialTheme.typography.labelSmall,
+        color = cs.tertiary,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

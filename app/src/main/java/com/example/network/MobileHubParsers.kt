@@ -104,6 +104,30 @@ object MobileHubParsers {
         DiscoveryInference.filterCreatorImageUrls(
           listOf(bannerUrl) + screenshots + listOf(iconUrl)
         )
+      val rawVideoCandidates =
+        buildList {
+          app.obj("video")?.let { v ->
+            add(v.str("url"))
+            add(v.str("play_url"))
+            add(v.str("video_url"))
+            add(v.str("mp4_url"))
+          }
+          app.objList("videos").forEach { v ->
+            add(v.str("url"))
+            add(v.str("play_url"))
+            add(v.str("video_url"))
+            add(v.str("mp4_url"))
+          }
+          addAll(DiscoveryInference.extractGameplayVideoUrls(description))
+        }
+      val gameplayVideos =
+        rawVideoCandidates
+          .mapNotNull { DiscoveryInference.normalizeGameplayVideoUrl(it) }
+          .distinct()
+          .take(4)
+      val videoThumb =
+        app.obj("video")?.obj("cover")?.str("url")?.takeIf { it.startsWith("http") }
+          ?: DiscoveryInference.inferVideoThumbnailUrl(gameplayVideos, images.firstOrNull())
 
       val stat = app.obj("stat")
       val rawScore = stat?.obj("rating")?.numDouble("score", 0.0) ?: app.numDouble("score", 0.0)
@@ -194,6 +218,8 @@ object MobileHubParsers {
           isRegionLocked = false,
           regionNote = "Global • TapTap Android",
           creatorUrl = "https://www.taptap.io/app/$id",
+          gameplayVideoUrls = gameplayVideos,
+          gameplayVideoThumbnailUrl = videoThumb,
         )
       )
     }
@@ -217,10 +243,9 @@ object MobileHubParsers {
 
       val container = anchor.closest("div.tap-app-item, div.app-card, li, article") ?: anchor.parent() ?: anchor
       val title =
-        anchor.attr("title").ifBlank {
-          container.selectFirst("h2, h3, h4, .app-title, .title, span[title]")?.text()?.trim()
-            ?: anchor.text().trim()
-        }.trim()
+        anchor.attr("title").trim().takeIf { it.isNotBlank() }
+          ?: container.selectFirst("h2, h3, h4, .app-title, .title, span[title]")?.text()?.trim()?.takeIf { it.isNotBlank() }
+          ?: anchor.text().trim()
       if (title.length < 2 || title.equals("Download", ignoreCase = true)) return@forEach
 
       val extraText = container.text().trim()
@@ -315,8 +340,8 @@ object MobileHubParsers {
       val container = anchor.closest("article, div.game-card, div.card, li") ?: anchor.parent() ?: anchor
       val title =
         container.selectFirst("h2, h3, h4, .title, .game-title")?.text()?.trim()
-          ?.ifBlank { null }
-          ?: anchor.text().trim().lines().firstOrNull()?.trim()
+          ?.takeIf { it.isNotBlank() }
+          ?: anchor.text().trim().lines().firstOrNull()?.trim()?.takeIf { it.isNotBlank() }
           ?: gameSlug.replace('-', ' ').replaceFirstChar { it.uppercase() }
       if (title.length < 2) return@forEach
 
@@ -429,8 +454,8 @@ object MobileHubParsers {
 
       val title =
         item.selectFirst("div.name a, div.name, h2, h3")?.text()?.trim()
-          ?.ifBlank { linkEl.attr("title").trim() }
-          .orEmpty()
+          ?.takeIf { it.isNotBlank() }
+          ?: linkEl.attr("title").trim().ifBlank { linkEl.text().trim() }
       if (title.length < 2) return@forEach
 
       val desc = item.selectFirst("div.description, p")?.text()?.trim().orEmpty()
@@ -520,9 +545,8 @@ object MobileHubParsers {
       val container = anchor.closest("li, div.game-item, article, div.card") ?: anchor.parent() ?: anchor
       val title =
         container.selectFirst("h3, h4, .name, .title")?.text()?.trim()
-          ?.ifBlank { anchor.attr("title").trim() }
-          ?.ifBlank { anchor.text().trim() }
-          .orEmpty()
+          ?.takeIf { it.isNotBlank() }
+          ?: anchor.attr("title").trim().ifBlank { anchor.text().trim() }
       if (title.length < 2) return@forEach
 
       val extra = container.text().trim()
@@ -604,22 +628,31 @@ object MobileHubParsers {
     val seen = mutableSetOf<String>()
     val out = mutableListOf<LocalGame>()
 
-    doc.select("a.apk-item, li.grid-col a[href], div.category-template-title a[href], a[data-dt-app]").forEach { anchor ->
+    doc.select("a.apk-item, li.grid-col a[href], div.category-template-title a[href], a[data-dt-app], a.swiper-item-info-link, div.swiper-item a[href], a[href]").forEach { anchor ->
       if (out.size >= limit) return@forEach
       val href = anchor.attr("href").trim()
+      val pathOnly = href.removePrefix("https://apkpure.com").removePrefix("http://apkpure.com").substringBefore('?')
+      if (pathOnly.endsWith("/download") || pathOnly.endsWith(".html") || pathOnly.endsWith(".php")) return@forEach
       val pkg =
         anchor.attr("data-dt-app").trim().ifBlank {
-          Regex("""/([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)(?:$|[/?])""").find(href)?.groupValues?.getOrNull(1).orEmpty()
+          Regex("""^/(?:[^/]+/)?([a-zA-Z0-9_]+\.[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)/?$""").find(pathOnly)?.groupValues?.getOrNull(1).orEmpty()
         }
-      if (pkg.isBlank() || !pkg.contains('.') || !seen.add(pkg)) return@forEach
+      if (
+        pkg.isBlank() ||
+        !pkg.contains('.') ||
+        pkg in setOf("com.apkpure.aegon", "com.android.vending", "com.android.chrome") ||
+        !seen.add(pkg)
+      ) {
+        return@forEach
+      }
 
-      val container = anchor.closest("li, div.grid-item, div.apk-grid-item") ?: anchor.parent() ?: anchor
-      val title =
-        anchor.attr("title").trim().ifBlank {
-          container.selectFirst(".p1, .title, .apk-title, h3")?.text()?.trim()
-            ?: anchor.text().trim()
-        }.trim()
-      if (title.length < 2) return@forEach
+      val container = anchor.closest("li, div.grid-item, div.apk-grid-item, div.swiper-item, div.apk-card") ?: anchor.parent() ?: anchor
+      val rawTitle =
+        container.selectFirst(".p1, .title, .apk-title, h3, span.name")?.text()?.trim()?.takeIf { it.isNotBlank() }
+          ?: anchor.attr("title").trim().takeIf { it.isNotBlank() }
+          ?: anchor.text().trim()
+      val title = rawTitle.removeSuffix(" APK").trim()
+      if (title.length < 2 || title.equals("Download", ignoreCase = true)) return@forEach
 
       val extra = "$title $categoryHint ${container.text()}"
       if (!DiscoveryInference.isPureAndroidGameNotMod(title, extra)) return@forEach
@@ -752,6 +785,12 @@ object MobileHubParsers {
           img.str("url").trim().takeIf { it.startsWith("http") }
         }
       val images = DiscoveryInference.filterCreatorImageUrls(keyImages)
+      val epicVideos =
+        (keyImages.mapNotNull { DiscoveryInference.normalizeGameplayVideoUrl(it) } +
+          DiscoveryInference.extractGameplayVideoUrls(description))
+          .distinct()
+          .take(4)
+      val epicVideoThumb = DiscoveryInference.inferVideoThumbnailUrl(epicVideos, images.firstOrNull())
 
       val totalPrice = el.obj("price")?.obj("totalPrice")
       val discountPrice = totalPrice?.numInt("discountPrice", -1) ?: -1
@@ -837,6 +876,8 @@ object MobileHubParsers {
           isRegionLocked = false,
           regionNote = "Global • Epic Games Store Android",
           creatorUrl = storeUrl,
+          gameplayVideoUrls = epicVideos,
+          gameplayVideoThumbnailUrl = epicVideoThumb,
           supportedLanguages = languages,
         )
       )
@@ -868,9 +909,8 @@ object MobileHubParsers {
       val container = anchor.closest("article, li, div[data-testid], section") ?: anchor.parent() ?: anchor
       val title =
         container.selectFirst("h2, h3, h4, [data-testid*='title']")?.text()?.trim()
-          ?.ifBlank { anchor.attr("aria-label").trim() }
-          ?.ifBlank { anchor.text().trim() }
-          .orEmpty()
+          ?.takeIf { it.isNotBlank() }
+          ?: anchor.attr("aria-label").trim().ifBlank { anchor.text().trim() }
       if (title.length < 2) return@forEach
 
       val extra = container.text().trim()

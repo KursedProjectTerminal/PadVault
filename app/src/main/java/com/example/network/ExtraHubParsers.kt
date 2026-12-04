@@ -80,8 +80,8 @@ object ExtraHubParsers {
 
       val title =
         cell.selectFirst("a.title.game_link, div.game_title a")?.text()?.trim()
-          ?.ifBlank { titleAnchor.attr("title").trim() }
-          .orEmpty()
+          ?.takeIf { it.isNotBlank() }
+          ?: titleAnchor.attr("title").trim().ifBlank { titleAnchor.text().trim() }
       if (title.length < 2) return@forEach
 
       val author = cell.selectFirst("div.game_author a, .game_author")?.text()?.trim().orEmpty().ifBlank { "Itch.io Creator" }
@@ -285,12 +285,11 @@ object ExtraHubParsers {
         ?: return@forEach
       if (!pkg.contains('.') || !seen.add(pkg)) return@forEach
 
-      val container = anchor.closest("tr, div.browse-app, div.app-item, li, article") ?: anchor.parent() ?: anchor
+      val container = anchor.closest("tr, div.browse-app, div.bstats-app-text, div.app-item, li, article") ?: anchor.parent() ?: anchor
       val title =
         container.selectFirst(".browse-app-title, .app-title, h3, h4")?.text()?.trim()
-          ?.ifBlank { anchor.attr("title").trim() }
-          ?.ifBlank { anchor.text().trim() }
-          .orEmpty()
+          ?.takeIf { it.isNotBlank() }
+          ?: anchor.attr("title").trim().ifBlank { anchor.text().trim() }
       if (title.length < 2) return@forEach
 
       val extra = container.text().trim()
@@ -395,17 +394,39 @@ object ExtraHubParsers {
       val href = anchor.attr("href").trim()
       val pkg = Regex("""/([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)/?$""").find(href)?.groupValues?.getOrNull(1)
         ?: return@forEach
-      if (!pkg.contains('.') || pkg.endsWith(".html") || pkg.endsWith(".php") || !seen.add(pkg)) return@forEach
+      if (
+        !pkg.contains('.') ||
+        pkg.endsWith(".html") ||
+        pkg.endsWith(".php") ||
+        pkg.startsWith("com.apkcombo") ||
+        pkg in setOf("com.android.vending", "com.android.chrome", "com.apkcombo.installer", "com.google.android.gms") ||
+        !seen.add(pkg)
+      ) {
+        return@forEach
+      }
 
       val container = anchor.closest("div.l_item, li, div.item, article") ?: anchor
-      val title =
+      val rawTitle =
         container.selectFirst("span.name, .name, h3, h4")?.text()?.trim()
-          ?.ifBlank { anchor.attr("title").trim() }
-          ?.ifBlank { anchor.text().trim() }
-          .orEmpty()
-      if (title.length < 2) return@forEach
-
+          ?.takeIf { it.isNotBlank() }
+          ?: anchor.attr("title").trim().ifBlank { anchor.text().trim() }
       val extra = container.text().trim()
+      if (
+        extra.contains("Tools ·", ignoreCase = true) ||
+        extra.contains("Communication ·", ignoreCase = true) ||
+        extra.contains("Productivity ·", ignoreCase = true)
+      ) {
+        return@forEach
+      }
+      val title = rawTitle.replace(Regex("""\s+(?:Tools|Communication|Productivity|Educational|Action|Arcade|Adventure|Puzzle|Racing|Role Playing|Simulation|Strategy|Sports|Casual|Card|Board)\s*·.*$"""), "").trim()
+      if (
+        title.length < 2 ||
+        title.equals("APKCombo", ignoreCase = true) ||
+        title.contains("APKCombo Installer", ignoreCase = true)
+      ) {
+        return@forEach
+      }
+
       val fullText = "$title $categoryHint $extra"
       if (!DiscoveryInference.isPureAndroidGameNotMod(title, "$categoryHint $extra")) return@forEach
 
@@ -596,9 +617,8 @@ object ExtraHubParsers {
       val container = anchor.closest("div.row, article, li") ?: anchor.parent() ?: anchor
       val title =
         container.selectFirst("h4 a, h4, h3, .title")?.text()?.trim()
-          ?.ifBlank { anchor.attr("title").trim() }
-          ?.ifBlank { anchor.text().trim() }
-          .orEmpty()
+          ?.takeIf { it.isNotBlank() }
+          ?: anchor.attr("title").trim().ifBlank { anchor.text().trim() }
       if (title.length < 2 || title.equals("Games", ignoreCase = true)) return@forEach
 
       val desc = container.selectFirst("p")?.text()?.trim().orEmpty()
@@ -694,9 +714,8 @@ object ExtraHubParsers {
       val container = anchor.closest("article, div.game, div.card, li") ?: anchor.parent() ?: anchor
       val title =
         container.selectFirst("h2, h3, h4, .title")?.text()?.trim()
-          ?.ifBlank { anchor.attr("title").trim() }
-          ?.ifBlank { anchor.text().trim() }
-          .orEmpty()
+          ?.takeIf { it.isNotBlank() }
+          ?: anchor.attr("title").trim().ifBlank { anchor.text().trim() }
       if (title.length < 2) return@forEach
 
       val extra = container.text().trim()
@@ -772,6 +791,100 @@ object ExtraHubParsers {
           isRegionLocked = false,
           regionNote = "Global • Pocket Gamer",
           creatorUrl = fullUrl,
+          supportedLanguages = DiscoveryInference.inferLanguages(fullText, "Global", SourcePlatform.POCKET_GAMER),
+        )
+      )
+    }
+    return out
+  }
+
+  fun parsePocketGamerRssXml(
+    xml: String,
+    limit: Int = 30,
+  ): List<LocalGame> {
+    if (xml.isBlank()) return emptyList()
+    val doc = Jsoup.parse(xml, "", org.jsoup.parser.Parser.xmlParser())
+    val out = mutableListOf<LocalGame>()
+    val seen = mutableSetOf<String>()
+    doc.select("item").forEach { item ->
+      if (out.size >= limit) return@forEach
+      val rawTitle = item.selectFirst("title")?.text()?.trim().orEmpty()
+      val link = item.selectFirst("link")?.text()?.trim().orEmpty()
+      if (rawTitle.length < 3 || !link.startsWith("http") || !seen.add(link)) return@forEach
+      val rawDesc = item.selectFirst("description")?.text().orEmpty()
+      val plainDesc = Jsoup.parseBodyFragment(rawDesc).text().trim()
+      val fullText = "$rawTitle $plainDesc"
+      val lower = fullText.lowercase()
+      val isMobileOrAndroid =
+        lower.contains("android") || lower.contains("mobile") || lower.contains("google play") || lower.contains("rpg") || lower.contains("roguelike") || lower.contains("game")
+      val isAppleOnly =
+        lower.contains("apple arcade exclusive") ||
+          lower.contains("ios only") ||
+          ((lower.contains("iphone game of the year") || lower.contains("ipad game of the year") || lower.contains("app store award")) && !lower.contains("android") && !lower.contains("google play"))
+      if (!isMobileOrAndroid || isAppleOnly) return@forEach
+      if (!DiscoveryInference.isPureAndroidGameNotMod(rawTitle, plainDesc, requirePositiveGameSignal = true)) return@forEach
+
+      val mediaThumb =
+        item.selectFirst("media|thumbnail, media|content, enclosure")
+          ?.let { el -> el.attr("url").ifBlank { el.attr("src") }.trim() }
+      val descImg = Jsoup.parseBodyFragment(rawDesc).selectFirst("img")?.attr("src")?.trim()
+      val images = DiscoveryInference.filterCreatorImageUrls(listOfNotNull(mediaThumb, descImg))
+      val priceCents = DiscoveryInference.parsePriceCents(fullText)
+      val isOnlineOnly = DiscoveryInference.inferIsOnlineOnly(fullText)
+      val dim = DiscoveryInference.inferDimension(fullText)
+      val isPixel = DiscoveryInference.inferPixelArt(fullText)
+      val (minRam, recRam, estStorage) = DiscoveryInference.estimateRamAndStorage(fullText, dim, 260)
+
+      out.add(
+        LocalGame(
+          id = "pg_rss_${link.hashCode()}",
+          title = rawTitle.take(72),
+          developer = "Pocket Gamer Featured",
+          isIndie = true,
+          controllerSupport = DiscoveryInference.inferControllerSupport(fullText),
+          isOfflinePlayable = !isOnlineOnly,
+          isCloudGame = false,
+          networkNote = "Pocket Gamer Android RSS",
+          priceCents = priceCents,
+          genre = DiscoveryInference.inferGenre(fullText),
+          styles = DiscoveryInference.inferStyles(fullText, dim, isPixel, isOnlineOnly),
+          dimension = dim,
+          screenOrientation = DiscoveryInference.inferOrientation(fullText),
+          contentRating = DiscoveryInference.inferContentRating(fullText),
+          isPixelArt = isPixel,
+          rating = 4.5f,
+          reviewCount = 36,
+          releaseYear = 2026,
+          shortTagline = plainDesc.take(120).ifBlank { "Featured mobile game on Pocket Gamer." },
+          description = plainDesc.take(420).ifBlank { rawTitle },
+          specs =
+            GameSpecs(
+              minRamGb = minRam,
+              recRamGb = recRam,
+              storageMb = 260,
+              estimatedTotalStorageMb = estStorage,
+              minAndroidSdk = 26,
+              minAndroidLabel = "Android 8.0+",
+              minSocTier = "ARM64 Android",
+              graphicsApi = if (dim == GameDimension.THREE_D) "Vulkan / OpenGL ES 3.2" else "OpenGL ES 3.0+",
+              targetFps = "60 FPS",
+              testedControllers = listOf("Bluetooth Pad / Touch"),
+              controllerFeatures = listOf("Pocket Gamer Featured"),
+            ),
+          creatorImageUrls = images,
+          hasAndroidVersion = true,
+          supportedPlatforms = DiscoveryInference.extractSupportedPlatforms(fullText, includeAndroidDefault = true),
+          primarySource = SourcePlatform.POCKET_GAMER,
+          alsoOnGooglePlay = lower.contains("google play"),
+          paymentMethod =
+            if (priceCents == 0) CreatorPaymentMethod.FREE_OPEN_SOURCE
+            else CreatorPaymentMethod.GOOGLE_PLAY_BILLING,
+          paymentSummary = if (priceCents == 0) "Free • Pocket Gamer" else "Paid • Pocket Gamer",
+          originCountry = "Global",
+          regionCode = "GLOBAL",
+          isRegionLocked = false,
+          regionNote = "Global • Pocket Gamer",
+          creatorUrl = link,
           supportedLanguages = DiscoveryInference.inferLanguages(fullText, "Global", SourcePlatform.POCKET_GAMER),
         )
       )

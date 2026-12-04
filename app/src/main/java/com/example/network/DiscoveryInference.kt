@@ -41,10 +41,15 @@ object DiscoveryInference {
       "ic_repo_app_default",
     )
 
+  private val BENIGN_NEGATION_REGEX =
+    Regex(
+      """\b(?:no|without)\s+mods?\b|\b(?:no|not\s+an?)\s+(?:android|nes|snes|gba|gbc|nds|3ds|psp|ps1|ps2|n64|gamecube|wii|switch|mame|console)\s+emulator\b"""
+    )
+
   private val NON_GAME_OR_MOD_PATTERNS =
     listOf(
-      Regex("""(?<!no\s)(?<!without\s)\bmod\b"""),
-      Regex("""(?<!no\s)(?<!without\s)\bmods\b"""),
+      Regex("""\bmod\b"""),
+      Regex("""\bmods\b"""),
       Regex("""\bmod[\s_-]*menu\b"""),
       Regex("""\bmod[\s_-]*apk\b"""),
       Regex("""\bapk[\s_-]*mod\b"""),
@@ -61,9 +66,12 @@ object DiscoveryInference {
       Regex("""\b(?:auto[\s_-]*clicker|gfx[\s_-]*tool|apk[\s_-]*injector|xposed|lsposed|magisk|frida|apktool|smali|decompiler)\b"""),
       Regex("""\b(?:companion\s+app|unofficial\s+companion|strategy\s+guide|game[\s_-]*wiki|deck[\s_-]*tracker)\b"""),
       Regex("""\b(?:rom[\s_-]*hack|romhack)\b"""),
-      Regex("""(?<!no\s)(?<!not\s+an\s)\b(?:android|nes|snes|gba|gbc|nds|3ds|psp|ps1|ps2|n64|gamecube|wii|switch|mame|console)\s+emulator\b"""),
-      Regex("""\b(?:game[\s_-]*engine|game[\s_-]*framework|boilerplate|starter[\s_-]*template|project[\s_-]*template|sample[\s_-]*project|awesome-[a-z-]+)\b"""),
+      Regex("""\b(?:android|nes|snes|gba|gbc|nds|3ds|psp|ps1|ps2|n64|gamecube|wii|switch|mame|console)\s+emulator\b"""),
+      Regex("""\b(?:boilerplate|starter[\s_-]*template|project[\s_-]*template|sample[\s_-]*project|awesome-[a-z-]+)\b"""),
     )
+
+  private val ENGINE_OR_FRAMEWORK_SELF_REGEX =
+    Regex("""\b(?:game[\s_-]*engine|game[\s_-]*framework|2d[\s_-]*engine|3d[\s_-]*engine)\b""")
 
   private val POSITIVE_GAME_SIGNAL_REGEX =
     Regex(
@@ -87,10 +95,21 @@ object DiscoveryInference {
   ): Boolean {
     val cleanTitle = title.trim()
     if (cleanTitle.length < 2) return false
+    val lowerTitle = cleanTitle.lowercase()
     val combined = "$cleanTitle $bodyText ${topics.joinToString(" ")}".lowercase()
     if (!isPolicyCompliantPg13(combined)) return false
-    if (NON_GAME_OR_MOD_PATTERNS.any { it.containsMatchIn(combined) }) {
+    val sanitizedForModCheck = BENIGN_NEGATION_REGEX.replace(combined, " ")
+    if (NON_GAME_OR_MOD_PATTERNS.any { it.containsMatchIn(sanitizedForModCheck) }) {
       return false
+    }
+    if (ENGINE_OR_FRAMEWORK_SELF_REGEX.containsMatchIn(lowerTitle)) {
+      return false
+    }
+    if (ENGINE_OR_FRAMEWORK_SELF_REGEX.containsMatchIn(combined)) {
+      val creditedAsToolUsed =
+        Regex("""(?:made|built|created|powered|developed|written)\s+(?:with|in|using|by)\s+(?:the\s+)?[a-z0-9._-]*\s*(?:game[\s_-]*engine|game[\s_-]*framework)""")
+          .containsMatchIn(combined)
+      if (!creditedAsToolUsed) return false
     }
     if (requirePositiveGameSignal && !POSITIVE_GAME_SIGNAL_REGEX.containsMatchIn(combined)) {
       return false
@@ -183,7 +202,7 @@ object DiscoveryInference {
     val found = mutableListOf<String>()
 
     // Markdown image links: ![alt](url)
-    val mdRegex = Regex("""!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)""")
+    val mdRegex = Regex("""!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)""")
     mdRegex.findAll(markdownOrHtml).forEach { match ->
       found.add(resolveUrl(match.groupValues[1], rawBaseUrl))
     }
@@ -210,6 +229,164 @@ object DiscoveryInference {
       trimmed.startsWith("/") -> baseUrl.trimEnd('/') + trimmed
       else -> baseUrl.trimEnd('/') + "/" + trimmed.removePrefix("./")
     }
+  }
+
+  private val YOUTUBE_ID_REGEXES =
+    listOf(
+      Regex("""yt(?::|%3A)movie(?::|%3A)([A-Za-z0-9_-]{11})""", RegexOption.IGNORE_CASE),
+      Regex("""(?:youtube\.com|youtube-nocookie\.com)/embed/([A-Za-z0-9_-]{11})""", RegexOption.IGNORE_CASE),
+      Regex("""(?:youtube\.com|m\.youtube\.com)/watch\?(?:[^"'\s&]{1,64}&){0,6}v=([A-Za-z0-9_-]{11})""", RegexOption.IGNORE_CASE),
+      Regex("""youtube\.com/shorts/([A-Za-z0-9_-]{11})""", RegexOption.IGNORE_CASE),
+      Regex("""youtu\.be/([A-Za-z0-9_-]{11})""", RegexOption.IGNORE_CASE),
+      Regex("""i\.ytimg\.com/vi/([A-Za-z0-9_-]{11})/""", RegexOption.IGNORE_CASE),
+    )
+
+  private val VIMEO_ID_REGEX =
+    Regex("""(?:player\.)?vimeo\.com/(?:video/)?(\d{6,12})""", RegexOption.IGNORE_CASE)
+
+  private val DIRECT_VIDEO_URL_REGEX =
+    Regex("""https?://[^\s"'<>()]+?\.(?:mp4|webm|m3u8)(?:\?[^\s"'<>()]*)?""", RegexOption.IGNORE_CASE)
+
+  private val GITHUB_USER_VIDEO_ATTACHMENT_REGEX =
+    Regex("""https://github\.com/user-attachments/assets/[0-9a-fA-F-]{16,}""")
+
+  fun extractYouTubeVideoId(url: String): String? {
+    val clean = url.trim().replace("&amp;", "&").replace("\\u0026", "&")
+    for (rx in YOUTUBE_ID_REGEXES) {
+      val id = rx.find(clean)?.groupValues?.getOrNull(1)
+      if (!id.isNullOrBlank()) return id
+    }
+    return null
+  }
+
+  fun youTubeWatchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
+
+  fun youTubeEmbedUrl(videoId: String): String =
+    "https://www.youtube-nocookie.com/embed/$videoId?playsinline=1&rel=0&modestbranding=1"
+
+  fun youTubeThumbnailUrl(videoId: String): String =
+    "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+
+  fun extractVimeoVideoId(url: String): String? =
+    VIMEO_ID_REGEX.find(url.trim())?.groupValues?.getOrNull(1)
+
+  fun vimeoEmbedUrl(videoId: String): String =
+    "https://player.vimeo.com/video/$videoId"
+
+  fun isDirectPlayableVideoUrl(url: String): Boolean {
+    val path = url.trim().substringBefore('?').substringBefore('#').lowercase()
+    return path.endsWith(".mp4") || path.endsWith(".webm") || path.endsWith(".m3u8")
+  }
+
+  fun normalizeGameplayVideoUrl(rawUrl: String, baseUrl: String = ""): String? {
+    val trimmed = rawUrl.trim().replace("&amp;", "&").replace("\\u0026", "&")
+    if (trimmed.isBlank()) return null
+    val ytId = extractYouTubeVideoId(trimmed)
+    if (ytId != null) return youTubeWatchUrl(ytId)
+    val vimeoId = extractVimeoVideoId(trimmed)
+    if (vimeoId != null) return "https://vimeo.com/$vimeoId"
+    val resolved =
+      if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("//")) {
+        resolveUrl(trimmed, baseUrl)
+      } else if (baseUrl.isNotBlank()) {
+        resolveUrl(trimmed, baseUrl)
+      } else {
+        return null
+      }
+    val lower = resolved.lowercase()
+    return when {
+      !lower.startsWith("http://") && !lower.startsWith("https://") -> null
+      isDirectPlayableVideoUrl(resolved) -> resolved
+      else -> null
+    }
+  }
+
+  fun extractGameplayVideoUrls(
+    htmlOrMarkdown: String,
+    baseUrl: String = "",
+  ): List<String> {
+    if (htmlOrMarkdown.isBlank()) return emptyList()
+    val found = LinkedHashSet<String>()
+
+    fun addRaw(raw: String?) {
+      if (raw.isNullOrBlank()) return
+      normalizeGameplayVideoUrl(raw, baseUrl)?.let { found.add(it) }
+    }
+
+    // 1. Parse structured HTML elements if HTML tags are present
+    if (htmlOrMarkdown.contains('<')) {
+      runCatching {
+        val doc = Jsoup.parse(htmlOrMarkdown, baseUrl)
+        doc.select("[data-trailer-url], [data-video-url]").forEach { el ->
+          addRaw(el.attr("data-trailer-url"))
+          addRaw(el.attr("data-video-url"))
+        }
+        doc.select("meta[property='og:video'], meta[property='og:video:url'], meta[property='og:video:secure_url']").forEach { meta ->
+          addRaw(meta.attr("content"))
+        }
+        doc.select("iframe[src], iframe[data-src]").forEach { iframe ->
+          addRaw(iframe.attr("src"))
+          addRaw(iframe.attr("data-src"))
+        }
+        doc.select("video[src], video source[src]").forEach { v ->
+          addRaw(v.attr("src"))
+        }
+      }
+    }
+
+    // 2. Regex scan for YouTube, Vimeo, Play Store yt:movie, and direct .mp4/.webm links in HTML/Markdown/JSON
+    val unescaped =
+      htmlOrMarkdown
+        .replace("\\/", "/")
+        .replace("\\u0026", "&")
+        .replace("&amp;", "&")
+
+    for (rx in YOUTUBE_ID_REGEXES) {
+      rx.findAll(unescaped).forEach { match ->
+        val id = match.groupValues.getOrNull(1)
+        if (!id.isNullOrBlank()) found.add(youTubeWatchUrl(id))
+      }
+    }
+    VIMEO_ID_REGEX.findAll(unescaped).forEach { match ->
+      val id = match.groupValues.getOrNull(1)
+      if (!id.isNullOrBlank()) found.add("https://vimeo.com/$id")
+    }
+    DIRECT_VIDEO_URL_REGEX.findAll(unescaped).forEach { match ->
+      addRaw(match.value)
+    }
+
+    return found.take(5).toList()
+  }
+
+  fun inferVideoThumbnailUrl(
+    videoUrls: List<String>,
+    fallbackImageUrl: String? = null,
+  ): String? {
+    for (url in videoUrls) {
+      val ytId = extractYouTubeVideoId(url)
+      if (ytId != null) return youTubeThumbnailUrl(ytId)
+    }
+    return fallbackImageUrl
+  }
+
+  fun buildGameplayVideoSearchUrl(
+    title: String,
+    developer: String = "",
+  ): String {
+    val cleanTitle = title.trim()
+    val query =
+      if (developer.isNotBlank() &&
+        !developer.contains("Developer", ignoreCase = true) &&
+        !developer.contains("Publisher", ignoreCase = true) &&
+        !developer.contains("Studio", ignoreCase = true) &&
+        cleanTitle.length < 24
+      ) {
+        "$cleanTitle $developer Android gameplay trailer"
+      } else {
+        "$cleanTitle Android gameplay trailer"
+      }
+    val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+    return "https://www.youtube.com/results?search_query=$encoded"
   }
 
   fun inferGenre(text: String): GameGenre {

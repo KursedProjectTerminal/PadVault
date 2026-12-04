@@ -86,6 +86,7 @@ import com.example.ui.StoreFilterState
 import com.example.ui.theme.colorSchemeForTheme
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemeStudioDialog(
   currentTheme: AppThemeMode,
@@ -95,6 +96,18 @@ fun ThemeStudioDialog(
   onDismiss: () -> Unit,
 ) {
   val cs = MaterialTheme.colorScheme
+  var filterIndex by remember { mutableIntStateOf(0) } // 0 = All, 1 = Eye-Ease Plain, 2 = Playful
+  val plainCount = remember { AppThemeMode.entries.count { it.isPlainEyeEase } }
+  val playfulCount = remember { AppThemeMode.entries.count { !it.isPlainEyeEase } }
+  val visibleThemes =
+    remember(filterIndex) {
+      when (filterIndex) {
+        1 -> AppThemeMode.entries.filter { it.isPlainEyeEase }
+        2 -> AppThemeMode.entries.filter { !it.isPlainEyeEase }
+        else -> AppThemeMode.entries
+      }
+    }
+
   Dialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -103,7 +116,7 @@ fun ThemeStudioDialog(
       shape = RoundedCornerShape(24.dp),
       color = cs.surface,
       border = BorderStroke(1.dp, cs.outline),
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(max = 660.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(max = 680.dp),
     ) {
       Column(
         modifier = Modifier.padding(18.dp),
@@ -124,7 +137,7 @@ fun ThemeStudioDialog(
               tint = cs.primary,
             )
             Text(
-              text = "Flavor & Pixel Theme Studio",
+              text = "Themes & Active Pixel Studio",
               style = MaterialTheme.typography.titleLarge,
             )
           }
@@ -135,7 +148,7 @@ fun ThemeStudioDialog(
 
         SweetAwningStrip()
 
-        // Optional Non-AI Pixel Sprites Toggle
+        // Optional Non-AI Active Pixel Sprites Toggle
         Surface(
           shape = RoundedCornerShape(14.dp),
           color = cs.surfaceVariant,
@@ -149,11 +162,11 @@ fun ThemeStudioDialog(
           ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
               Text(
-                text = "Cute Edge Pixel Sprites (Optional)",
+                text = "Active Edge Pixel Sprites (Optional)",
                 style = MaterialTheme.typography.titleSmall,
               )
               Text(
-                text = "Original hand-coded pixel critters playing & having tea time along screen edges (Non-AI, Free / CC0).",
+                text = "Hand-coded Non-AI pixel duos sprinting, leaping, tossing snacks & having tea along screen edges (Free / CC0).",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
               )
@@ -166,11 +179,35 @@ fun ThemeStudioDialog(
           }
         }
 
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          FilterChip(
+            selected = filterIndex == 0,
+            onClick = { filterIndex = 0 },
+            modifier = Modifier.testTag("dialog_theme_filter_all"),
+            label = { Text("All (${AppThemeMode.entries.size})", style = MaterialTheme.typography.labelMedium) },
+          )
+          FilterChip(
+            selected = filterIndex == 1,
+            onClick = { filterIndex = 1 },
+            modifier = Modifier.testTag("dialog_theme_filter_plain"),
+            label = { Text("Eye-Ease Plain ($plainCount)", style = MaterialTheme.typography.labelMedium) },
+          )
+          FilterChip(
+            selected = filterIndex == 2,
+            onClick = { filterIndex = 2 },
+            modifier = Modifier.testTag("dialog_theme_filter_playful"),
+            label = { Text("Playful ($playfulCount)", style = MaterialTheme.typography.labelMedium) },
+          )
+        }
+
         Column(
           modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          AppThemeMode.entries.forEach { mode ->
+          visibleThemes.forEach { mode ->
             val selected = mode == currentTheme
             Surface(
               shape = RoundedCornerShape(16.dp),
@@ -196,12 +233,31 @@ fun ThemeStudioDialog(
                   horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                   Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                      text = mode.label,
-                      style = MaterialTheme.typography.titleSmall,
-                      color = cs.onSurface,
-                      fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                      Text(
+                        text = mode.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = cs.onSurface,
+                        fontWeight = FontWeight.Bold,
+                      )
+                      if (mode.isPlainEyeEase) {
+                        Surface(
+                          shape = RoundedCornerShape(6.dp),
+                          color = cs.secondaryContainer,
+                          border = BorderStroke(1.dp, cs.secondary.copy(alpha = 0.45f)),
+                        ) {
+                          Text(
+                            text = "Eye-Ease Plain",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                          )
+                        }
+                      }
+                    }
                     Text(
                       text = "${mode.subtitle} • ${mode.spriteSceneTitle}",
                       style = MaterialTheme.typography.bodySmall,

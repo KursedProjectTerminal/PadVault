@@ -119,6 +119,7 @@ import com.example.ui.RecommendationMatch
 import com.example.ui.StoreFilterState
 import com.example.ui.components.DirectApkBadge
 import com.example.ui.components.GameCoverArt
+import com.example.ui.components.GameplayVideoBadge
 import com.example.ui.components.GenrePill
 import com.example.ui.components.OfflineTag
 import com.example.ui.components.PaymentMethodPill
@@ -1255,6 +1256,9 @@ fun GameStoreCard(
         ) {
           if (game.hasDirectApk && game.hasPictures) {
             DirectApkBadge()
+          }
+          if (game.hasGameplayVideo) {
+            GameplayVideoBadge(clipCount = game.gameplayVideoUrls.size)
           }
           GenrePill(genre = game.genre)
           game.effectiveStyles.take(2).forEach { style ->

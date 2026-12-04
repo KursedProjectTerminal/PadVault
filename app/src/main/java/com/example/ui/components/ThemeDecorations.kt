@@ -24,7 +24,19 @@ import com.example.ui.theme.LocalAppThemeMode
  */
 @Composable
 fun SweetAwningStrip(modifier: Modifier = Modifier) {
+  val mode = LocalAppThemeMode.current
   val cs = MaterialTheme.colorScheme
+  if (mode.isPlainEyeEase) {
+    Canvas(modifier = modifier.fillMaxWidth().height(1.dp)) {
+      drawLine(
+        color = cs.outline.copy(alpha = 0.55f),
+        start = Offset(0f, size.height * 0.5f),
+        end = Offset(size.width, size.height * 0.5f),
+        strokeWidth = size.height,
+      )
+    }
+    return
+  }
   Canvas(modifier = modifier.fillMaxWidth().height(5.dp)) {
     val stripeWidth = 18.dp.toPx()
     val gap = 14.dp.toPx()
@@ -48,6 +60,7 @@ fun SweetAwningStrip(modifier: Modifier = Modifier) {
 @Composable
 fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
   val mode = LocalAppThemeMode.current
+  if (mode.isPlainEyeEase) return
   val primary = MaterialTheme.colorScheme.primary
   val secondary = MaterialTheme.colorScheme.secondary
   val tertiary = MaterialTheme.colorScheme.tertiary
@@ -60,6 +73,11 @@ fun ThemeAmbientDecor(modifier: Modifier = Modifier) {
     drawSubtleSprinkles(w = w, h = h, c1 = primary, c2 = secondary, c3 = tertiary)
 
     when (mode) {
+      AppThemeMode.PLAIN_SLATE_DARK,
+      AppThemeMode.PLAIN_AMOLED_NIGHT,
+      AppThemeMode.PLAIN_WARM_PAPER,
+      AppThemeMode.PLAIN_SOFT_SAGE,
+      AppThemeMode.PLAIN_COOL_MIST -> Unit
       AppThemeMode.DUCK_DETECTIVE -> {
         val lensCenter = Offset(w * 0.84f, h * 0.42f)
         val r = minOf(w, h) * 0.22f
